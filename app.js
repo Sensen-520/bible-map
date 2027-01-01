@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '7fad2919';
+const V = '06c138bc';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -608,18 +608,18 @@ function partRow(g, s, all) {
   return `<div class="rts" role="group" aria-label="看全部，或選幾段一起看">${b(g, all, '#1c5563', whole)}${ofGroup(g).map(r => b(r.k, SHORTJ[r.k] || r.n, r.col, !whole && onRoutes.has(r.k))).join('')}</div>`;
 }
 const noPart = '<p class="note" style="margin-top:14px">點上面的按鈕，把路線一段一段打開。</p>';
-const onePart = r => `<div class="ttl big"><h2>${r.n}</h2><span class="ex">${esc(r.ref)}</span></div>${sumLine(r)}<p class="note">${esc(r.about)}。${lineNote(r)}</p>${stopList(r)}`;
+const onePart = r => `<div class="ttl big"><h2>${r.n}</h2><span class="ex">${esc(r.ref)}</span></div><p class="side">${SEE}<span class="leg">${sumText(r)}</span></p><p class="note">${esc(r.about)}。${lineNote(r)}</p>${stopList(r)}`;
 function cardJesus(s) {
   const r = routeOf(s.k), top = partRow('J', s, '全部'); if (r) return top + onePart(r); if (s.none) return top + noPart;
-  return `${top}<div class="ttl big"><h2>耶穌走過的地方</h2></div><p class="note">四本福音書寫的事和先後不完全一樣，這裡把四本合起來排；地點或先後不確定的，卡片上會寫。公里數照地圖上的線量，實際會再長一點。</p>${wholeList('J')}`;
+  return `${top}<div class="ttl big"><h2>耶穌走過的地方</h2></div><p class="side">${SEE}</p><p class="note">四本福音書寫的事和先後不完全一樣，這裡把四本合起來排；地點或先後不確定的，卡片上會寫。公里數照地圖上的線量，實際會再長一點。</p>${wholeList('J')}`;
 }
 function cardExodus(s) {
   const r = routeOf(s.k), top = partRow('E', s, '整條路'); if (r) return top + onePart(r); if (s.none) return top + noPart;
-  return `${top}<div class="ttl big"><h2>出埃及的路線</h2><span class="ex">出 12–書 5</span></div><p class="note">以色列人離開埃及，在曠野四十年，才過約旦河進迦南。過紅海的地方、西奈山在哪裡，學者有好幾種說法；這裡畫的是比較多人接受的走法。點點的線，是不知道走哪裡的路，只算直線；其他的公里數照線量，實際會再長一點。</p>${wholeList()}<details><summary>民數記 33 章記的 42 個地方</summary><p class="note" style="margin-top:0">從蘭塞到摩押平原，一站一站都有名字。淺色的，位置不確定，或是根本不知道在哪裡。</p><div class="camps">${camps.map((c, i) => `<button type="button" class="chip${c.p.c < 2 ? ' dim' : ''}" data-go="${esc(c.p.key)}"><small>${i + 1}</small>${esc(c.n)}</button>`).join('')}</div></details>`;
+  return `${top}<div class="ttl big"><h2>出埃及的路線</h2><span class="ex">出 12–書 5</span></div><p class="side">${SEE}</p><p class="note">以色列人離開埃及，在曠野四十年，才過約旦河進迦南。過紅海的地方、西奈山在哪裡，學者有好幾種說法；這裡畫的是比較多人接受的走法。點點的線，是不知道走哪裡的路，只算直線；其他的公里數照線量，實際會再長一點。</p>${wholeList()}<details><summary>民數記 33 章記的 42 個地方</summary><p class="note" style="margin-top:0">從蘭塞到摩押平原，一站一站都有名字。淺色的，位置不確定，或是根本不知道在哪裡。</p><div class="camps">${camps.map((c, i) => `<button type="button" class="chip${c.p.c < 2 ? ' dim' : ''}" data-go="${esc(c.p.key)}"><small>${i + 1}</small>${esc(c.n)}</button>`).join('')}</div></details>`;
 }
 function cardRoutes(s) {
   const r = routeOf(s.k); if (r && s.i != null) return cardStop(r, r.stops[s.i]); if (groupOf(s.k) === 'E') return cardExodus(s); if (groupOf(s.k) === 'J') return cardJesus(s);
-  return `<div class="rts" role="group" aria-label="打開或關掉路線">${ofGroup('P').map(r => `<button type="button" data-rt="${r.k}" aria-pressed="${onRoutes.has(r.k)}" style="--c:${r.col}"><i></i>${r.n}</button>`).join('')}</div>${r ? `<div class="ttl big"><h2>${r.n}</h2><span class="ex">${esc(r.ref)}</span></div>${sumLine(r)}<p class="note">${esc(r.about)}。${lineNote(r)}</p>${stopList(r)}` : '<p class="note" style="margin-top:14px">點上面的按鈕，把路線一條一條打開。</p>'}`;
+  return `<div class="rts" role="group" aria-label="打開或關掉路線">${ofGroup('P').map(r => `<button type="button" data-rt="${r.k}" aria-pressed="${onRoutes.has(r.k)}" style="--c:${r.col}"><i></i>${r.n}</button>`).join('')}</div>${r ? onePart(r) : '<p class="note" style="margin-top:14px">點上面的按鈕，把路線一條一條打開。</p>'}`;
 }
 
 /* ------------------------------------------------------------------ moving between cards */
@@ -659,7 +659,7 @@ function go(s, push = true) {
   const k = '#' + encodeURI(keyOf(s)); if (push && seen_) { const c = map.getCenter(); try { history.replaceState({ ...history.state, cam: [c.lng, c.lat, map.getZoom()] }, ''); } catch { } } if (push) { if (now) depth++; level++; } try { history[push ? 'pushState' : 'replaceState']({ d: depth, l: level }, '', k === '#' ? location.pathname : k); } catch { }
   show(s);
 }
-addEventListener('popstate', e => { if (mute) { mute = false; return; } depth = e.state?.d || 0; level = e.state?.l || 0; show(parse(location.hash), true); const c = e.state?.cam; if (c && seen_) { goal = { center: { lng: c[0], lat: c[1] }, zoom: c[2] }; map.easeTo({ center: [c[0], c[1]], zoom: c[2], duration: calm.matches ? 0 : 700 }); sideNote(seen_.l); } });
+addEventListener('popstate', e => { if (mute) { mute = false; return; } depth = e.state?.d || 0; level = e.state?.l || 0; show(parse(location.hash), true); const c = e.state?.cam; if (c && seen_) { goal = { center: { lng: c[0], lat: c[1] }, zoom: c[2] }; map.easeTo({ center: [c[0], c[1]], zoom: c[2], duration: calm.matches ? 0 : 700 }); if (!seen_.way) sideNote(seen_.l); } });
 function setMode(m) {
   mode = m; for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', b.dataset.m === m);
   const t = m === 'R' ? 'N' : m; if (map.getLayer('tint-all')) { for (const k of ['jer-city', 'jer-wall', 'jer-wall2']) map.setLayoutProperty(k, 'visibility', m === 'J' || m === 'N' ? 'visible' : 'none'); for (const k of ['jer-old', 'jer-temple', 'jer-kidron']) map.setLayoutProperty(k, 'visibility', m === 'O' || m === 'E' ? 'none' : 'visible'); for (const k of ['all', 'N', 'O', 'E', 'J']) map.setLayoutProperty('tint-' + k, 'visibility', k === t ? 'visible' : 'none'); for (const k of ['N', 'O']) map.setLayoutProperty('tint2-' + k, 'visibility', k === t ? 'visible' : 'none'); }
@@ -706,7 +706,7 @@ const inset = () => { const t = topEnd(); return wide.matches ? { top: 24, botto
 let again = null, moved = false, goal = null;
 function fit(b, maxZoom = 9, more = 22) { atHome = false; again = () => fit(b, maxZoom, more); moved = false; const p = inset(), h = VH - p.top - p.bottom, w = VW - p.left - p.right, m = Math.min(more, h / 6, w / 6), o = { padding: { top: p.top + m, bottom: p.bottom + m, left: p.left + m, right: p.right + m }, maxZoom }; goal = map.cameraForBounds(b, o) || null; map.fitBounds(b, { ...o, duration: calm.matches ? 0 : 1100 }); }
 /** the whole map, in the part that is not under the card */
-function goHome() { const p = inset(); again = null; goal = null; atHome = true; map.fitBounds(HOME, { padding: p, duration: calm.matches ? 0 : 900 }); }
+function goHome() { const p = inset(); again = null; goal = map.cameraForBounds(HOME, { padding: p }) || null; atHome = true; map.fitBounds(HOME, { padding: p, duration: calm.matches ? 0 : 900 }); }
 function fly(lo, la, z) { atHome = false; again = () => fly(lo, la, z); moved = false; const p = inset(); map.flyTo({ center: [lo, la], zoom: z, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration: calm.matches ? 0 : 1300 }); }
 /** leave one or two far places outside the picture when that makes the rest much easier to read */
 function core(l) {
@@ -720,17 +720,27 @@ const outside = l => { const c = goal || { center: map.getCenter(), zoom: map.ge
 const unsure = e => e.t === 'p' && e.c === 1 && !e.sea && e.lo != null;
 /** one line under the title: open dots, and places too far away for this picture */
 const key_ = (c, t) => `<span class="key">${c ? `<i class="${c}"></i>` : ''}${t}</span>`;
+const SEE = '<button type="button" class="see" data-see title="把地圖移過去"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.4"/></svg>集中看</button>';
 const sideNote = l => {
   const f = outside(l), p = body.querySelector('.sub'), t = [l.some(e => unsure(e) && !f.includes(e)) ? key_('o', '位置不確定') : '', f.length ? key_('', `${f.length < 3 ? f.map(e => esc(e.n)).join('、') : `有 ${f.length} 個`}在畫面外`) : ''].join(''); body.querySelector('.side')?.remove();
-  p?.insertAdjacentHTML('afterend', `<p class="sub side"><button type="button" class="see" data-see title="把地圖移到這些地方"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.4"/></svg>集中看</button>${t}</p>`);
+  p?.insertAdjacentHTML('afterend', `<p class="sub side">${SEE}${t}</p>`);
 };
 /** what was asked for lights up where it is. The picture stays as the reader has it; only when nothing of it would be in sight, or when it was typed in the search box, the map goes there */
 let seen_ = null, atHome = true;
 function showAll(s, l, go, back) {
-  goal = null; seen_ = { l, go }; const on = l.filter(e => e.lo != null || e.sea); if (on.length && (s.move || outside(on).length === on.length)) { go(); if (!back) flash(calm.matches ? 0 : 900); } else { again = null; if (!back) flash(); } sideNote(l);
+  if (!map.isMoving()) goal = null; seen_ = { l, go }; const on = l.filter(e => e.lo != null || e.sea); if (on.length && (s.move || outside(on).length === on.length)) { go(); if (!back) flash(calm.matches ? 0 : 900); } else { again = null; if (!back) flash(); } sideNote(l);
+}
+/** a journey is drawn where it is, and the picture stays; the map only goes there when nothing of it would be in sight, or when it was typed in the search box */
+function showWay(s, on, go) {
+  const l = on.flatMap(r => [...r.stops, ...r.legs.flat().flatMap(p => p.c.map(([lo, la]) => ({ lo, la })))]); if (!map.isMoving()) goal = null; seen_ = { l, go, way: 1 };
+  if (!s.move && atHome && !wide.matches) goHome(); /* on a phone: the same whole map, in the part above the card */ else if (s.move || outside(l).length === l.length) go(); else again = null;
+}
+/** this stop and the one before it stand clearly apart in the picture: no need to move the map */
+function plain(p, t, zoom) {
+  if (outside(p ? [p, t] : [t]).length) return false; if (!p || dist(p.lo, p.la, t.lo, t.la) < .3) return map.getZoom() >= zoom; const a = map.project([p.lo, p.la]), b = map.project([t.lo, t.la]); return Math.hypot(a.x - b.x, a.y - b.y) > 60;
 }
 function seeAll() {
-  const c = map.getCenter(), z = map.getZoom(), { l, go } = seen_; go(); if (goal && Math.abs(goal.zoom - z) < .05 && Math.abs(goal.center.lng - c.lng) < .08 && Math.abs(goal.center.lat - c.lat) < .08) fitList(l, 8.2, .15, 44); /* there already: then really all of them */ flash(calm.matches ? 0 : 900); sideNote(l);
+  const c = map.getCenter(), z = map.getZoom(), { l, go } = seen_; go(); if (goal && Math.abs(goal.zoom - z) < .05 && Math.abs(goal.center.lng - c.lng) < .08 && Math.abs(goal.center.lat - c.lat) < .08) fitList(l, 8.2, .15, 44); /* there already: then really all of them */ if (!seen_.way) { flash(calm.matches ? 0 : 900); sideNote(l); }
 }
 /** show all of these; a single land is shown as a whole */
 function look(l, max, d, more) { const a = l.filter(e => e.lo != null), x = a[0], P = x && (x.t === 'a' || x.t === 'c') && x.poly; if (P && shape(P) && a.every(e => e === x || e.a === x || e.c === x)) fit(bounds(P, x.t === 'c' ? .03 : .06), 8, 30); else fitList(a, max, d, more); }
@@ -774,11 +784,12 @@ function show(s, back) {
     const g = groupOf(s.k), r = routeOf(s.k), m = g === 'P' ? 'R' : g; if (!onWay()) baseMode = mode; if (mode !== m) onRoutes.clear();
     if (g !== 'P') { if (!r || (s.i != null && !onRoutes.has(r.k))) { if (onRoutes.size || g === 'J' || !r) onRoutes.clear(); else ofGroup(g).forEach(r => onRoutes.add(r.k)); /* a stop of the Exodus reached from elsewhere: with the whole way round it */ } (r ? [r.k] : s.none ? [] : ofGroup(g).map(r => r.k)).forEach(k => onRoutes.add(k)); } else if (r) onRoutes.add(r.k);
     setMode(m); if (r && s.i != null) cur = { r, i: s.i }; open(cardRoutes(s), s); mark2(null); drawWays(); document.title = (g === 'E' ? '出埃及的路線' : g === 'J' ? '耶穌走過的地方' : r ? r.n : '保羅的路線') + '，聖經地圖';
-    if (g === 'J') seeJesus(r, s.i); else if (cur) {
+    if (s.i == null) { const on = routes.filter(r => onRoutes.has(r.k)); if (on.length) showWay(s, on, g === 'J' ? () => seeJesus(r) : () => fitList(on.flatMap(r => r.stops), g === 'E' ? 7.4 : 7, .12)); }
+    else if (g === 'J') { const t = r.stops[s.i]; if (s.move || !plain(s.i ? r.stops[s.i - 1] : null, t, r.k === 'j6' ? 13 : 8)) seeJesus(r, s.i); else again = null; }
+    else {
       // the stop before and this one; near ones from closer by
-      const t = r.stops[s.i], x = g === 'E' ? byNo(t.no - 1, r.k) : null, p = g === 'E' ? x && routeOf(x.k).stops[x.i] : r.stops[s.i - 1], d = p ? dist(p.lo, p.la, t.lo, t.la) : 0, z = d > 140 ? 6.9 : d > 60 ? 7.4 : d > 25 ? 7.9 : g === 'E' && t.no < 26 ? (t.no === 12 ? 7.2 : 8) : 8.6; if (d > 3) fitList([p, t], z, .1); else fly(t.lo, t.la, 7.2);
-    } else if (g === 'E') { const l = ofGroup('E').filter(r => onRoutes.has(r.k)).flatMap(r => r.stops); if (l.length) fitList(l, 7.4, .12); }
-    else if (r && !(was?.t === 'r' && was.k === s.k)) fitList(routes.filter(r => onRoutes.has(r.k)).flatMap(r => r.stops), 7); else if (!r && was?.t !== 'r') fit([[11.5, 31], [37.5, 42.3]], 6);
+      const t = r.stops[s.i], x = g === 'E' ? byNo(t.no - 1, r.k) : null, p = g === 'E' ? x && routeOf(x.k).stops[x.i] : r.stops[s.i - 1], d = p ? dist(p.lo, p.la, t.lo, t.la) : 0, z = d > 140 ? 6.9 : d > 60 ? 7.4 : d > 25 ? 7.9 : g === 'E' && t.no < 26 ? (t.no === 12 ? 7.2 : 8) : 8.6; if (!s.move && plain(p, t, 6)) again = null; else if (d > 3) fitList([p, t], z, .1); else fly(t.lo, t.la, 7.2);
+    }
   }
   if (s.t === 'e' && s.move) flash(900); if (map.getLayer('veil')) map.setPaintProperty('veil', 'background-opacity', focus && now.t !== 'r' ? .36 : 0);
   arrange();
@@ -886,7 +897,7 @@ body.addEventListener('click', e => {
     if (now.k === g) onRoutes.clear(); // from the whole way to one part of it; each further button adds its part
     if (onRoutes.has(d.rt)) { onRoutes.delete(d.rt); const k = [...onRoutes].pop(); go(k ? { t: 'r', k, i: null } : { t: 'r', k: g, i: null, none: 1 }, false); } else go({ t: 'r', k: d.rt, i: null }, false);
   }
-  else if (d.rt) { if (onRoutes.has(d.rt)) { onRoutes.delete(d.rt); const k = [...onRoutes].pop() || null; go({ t: 'r', k, i: null }, false); } else go({ t: 'r', k: d.rt, i: null }, false); fitList(routes.filter(r => onRoutes.has(r.k)).flatMap(r => r.stops), 7); }
+  else if (d.rt) { if (onRoutes.has(d.rt)) { onRoutes.delete(d.rt); const k = [...onRoutes].pop() || null; go({ t: 'r', k, i: null }, false); } else go({ t: 'r', k: d.rt, i: null }, false); }
   else if (d.st) { const [k, i] = d.st.split('.'); go({ t: 'r', k, i: +i }, now.i == null); }
 });
 /** a name in the card, as something the map can point at */
@@ -925,7 +936,7 @@ map.on('click', e => {
 });
 if (matchMedia('(hover:hover)').matches) map.on('mousemove', e => map.getContainer().classList.toggle('point', !!under(e.point)));
 for (const k of ['dragstart', 'zoomstart']) map.on(k, e => { if (e.originalEvent) { moved = true; atHome = false; } });
-map.on('render', draw); map.on('move', later); map.on('moveend', () => { clearTimeout(timer); timer = 0; arrange(); if (seen_) { goal = null; sideNote(seen_.l); } });
+map.on('render', draw); map.on('move', later); map.on('moveend', () => { clearTimeout(timer); timer = 0; arrange(); goal = null; if (seen_ && !seen_.way) sideNote(seen_.l); });
 map.on('resize', () => { size(); measure(); arrange(); });
 const ready = Promise.race([Promise.all([document.fonts.load('700 16px "BM Serif"', '聖經地圖'), document.fonts.load('500 16px "BM Serif"', '希臘')]), new Promise(r => setTimeout(r, 2500))]);
 map.on('load', async () => {
