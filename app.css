@@ -171,6 +171,13 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .stops b{font:700 17px/1.45 var(--serif);margin-right:8px}
 .stops small{font-size:13px;color:var(--today);white-space:nowrap}
 .stops span span{display:block;font-size:14.5px;line-height:1.55;color:#4b463d}
+/* how far it is from one stop to the next */
+.leg{margin-top:8px;font-size:15px;line-height:1.6}
+.leg b{font-weight:700;color:var(--today)}
+.leg+.note{margin-top:6px}
+.stops .gap{display:flex;align-items:center;gap:12px;font-size:13px;line-height:22px;color:var(--sub);border:0}
+.stops .gap::before{content:"";flex:none;width:24px;height:22px;background:linear-gradient(#cfc8ba,#cfc8ba) center/2px 100% no-repeat}
+.stops li.gap+li{border-top:0}
 .stops .mk i{background:var(--red)}
 .stops .mk i.a{background:#e4cdbd}
 .stops .mk i.m{background:none}
