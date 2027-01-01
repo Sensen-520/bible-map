@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '98d43f52';
+const V = 'ae45203a';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#15161c', SIGN = '#1b4aa6', HALO = '#fbf4e2', SEA = '#9fd0d3', LAND = '#ece3cb', RED = '#a92a1c', GREEN = '#2c6b41', BROWN = '#5a2a12', WATER = '#1d5f72';
@@ -9,10 +9,13 @@ const SANS = '-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Mic
 const wide = matchMedia('(min-width:860px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
 ML.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.mjs', import.meta.url).href);
 
+const fail = t => { const l = $('#load'); if (l) l.innerHTML = `<p class="fail">${t}</p>`; };
+const slow = setTimeout(() => fail('地圖還沒有準備好。<br>請再等一下，或重新打開一次。<br>還是不行的話，換新版的 Safari 或 Chrome。'), 30000);
+
 /* ------------------------------------------------------------------ data */
 const grab = (f, as = 'json') => fetch(`${f}?v=${V}`).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r[as](); });
 const [base, db, py] = await Promise.all([grab('data/base.json'), grab('data/db.json'), grab('data/py.json')]).catch(e => {
-  $('#load').innerHTML = '<p style="text-align:center;line-height:1.7;padding:0 24px">地圖沒有下載完成。<br>請檢查網路，再重新打開一次。</p>'; throw e;
+  clearTimeout(slow); fail('地圖沒有下載完成。<br>請檢查網路，再重新打開一次。'); throw e;
 });
 const line = (r, close) => { const o = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; o.push([x / 1e4, y / 1e4]); } if (close) o.push(o[0]); return o; };
 const cache = new Map();
@@ -97,7 +100,9 @@ const style = {
   ]
 };
 const HOME = wide.matches ? [[17.5, 26.6], [48.8, 42.4]] : [[21.6, 25.5], [46.2, 42.5]];
-const map = new ML.Map({ container: 'map', style, bounds: HOME, fitBoundsOptions: { padding: wide.matches ? { left: 420, top: 20, right: 20, bottom: 20 } : { top: 130, left: 4, right: 4, bottom: 10 } }, minZoom: 2.3, maxZoom: 13.6, maxBounds: [[-26, -7], [87, 62]], renderWorldCopies: false, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, fadeDuration: 0, canvasContextAttributes: { antialias: true } });
+let map;
+try { map = new ML.Map({ container: 'map', style, bounds: HOME, fitBoundsOptions: { padding: wide.matches ? { left: 420, top: 20, right: 20, bottom: 20 } : { top: 130, left: 4, right: 4, bottom: 10 } }, minZoom: 2.3, maxZoom: 13.6, maxBounds: [[-26, -7], [87, 62]], renderWorldCopies: false, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, fadeDuration: 0, canvasContextAttributes: { antialias: true } }); }
+catch (e) { clearTimeout(slow); fail('這個瀏覽器畫不出地圖。<br>請換新版的 Safari 或 Chrome 再打開一次。'); throw e; }
 map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation?.();
 window.__map = map;
 // soft mountains: a grey picture turned into light and shade
@@ -610,7 +615,7 @@ map.on('render', draw); map.on('move', later); map.on('moveend', () => { clearTi
 map.on('resize', () => { size(); measure(); arrange(); });
 const ready = Promise.race([Promise.all([document.fonts.load('900 16px "BM Serif"', '聖經地圖')]), new Promise(r => setTimeout(r, 2500))]);
 map.on('load', async () => {
-  await ready; map.getCanvasContainer().after(over); size(); lens(); measure(); arrange(); const s = location.search.includes('q=') ? ask(new URLSearchParams(location.search).get('q')) : parse(location.hash); if (s) show(s); $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 300); mountains(); window.__ready = true;
+  await ready; map.getCanvasContainer().after(over); size(); lens(); measure(); arrange(); const s = location.search.includes('q=') ? ask(new URLSearchParams(location.search).get('q')) : parse(location.hash); if (s) show(s); clearTimeout(slow); $('#load').classList.add('off'); setTimeout(() => $('#load')?.remove(), 300); mountains(); window.__ready = true;
 });
 addEventListener('resize', measure); window.visualViewport?.addEventListener('resize', measure); new ResizeObserver(measure).observe($('#top')); new ResizeObserver(() => measure()).observe(sheet); document.fonts.ready.then(() => { sprites.clear(); arrange(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').then(r => { const ok = () => { const p = $('#offst'); if (p) p.textContent = '這張地圖已經存好了，沒有網路也能看。'; }; if (r.active) ok(); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'activated') ok(); }); }); }).catch(() => { });
