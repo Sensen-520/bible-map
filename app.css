@@ -91,9 +91,9 @@ a{color:var(--today)}
 #body{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-top:18px;padding:0 20px 22px;flex:1 1 auto;min-height:0;scrollbar-width:thin;scrollbar-color:#d5cfc2 transparent}
 /* pulled down as far as it goes: one row of buttons, or the title, and the way to the next stop */
 #sheet.low #body{overflow:hidden;padding-bottom:0}
-#sheet.low .rts,#sheet.low .parts{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 30px 0 0;padding:1px 0 10px}
-#sheet.low .rts::before,#sheet.low .parts::before{display:none}
-#sheet.low .rts button,#sheet.low .parts button{flex:none}
+#sheet.low .rts{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 30px 0 0;padding:1px 0 10px}
+#sheet.low .rts::before{display:none}
+#sheet.low .rts button{flex:none}
 /* the name stays in sight while the rest of the card moves */
 .ttl{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;padding:2px 44px 6px 0;min-height:42px}
 #sheet.hasback .ttl{padding-left:44px}
@@ -153,13 +153,13 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .ttl.big{margin-top:10px;padding-left:0;min-height:0}
 .ttl.big h2{font-size:22px}
 #sheet.hasback .ttl.big{padding-left:0}
-.parts,.rts{padding-top:1px;margin-bottom:-7px}
-.parts::before,.rts::before{content:"";float:right;width:40px;height:36px} /* only the first row makes room for the button that closes the card */
-.parts button,.rts button{margin:0 7px 7px 0;vertical-align:top;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 12px;border-radius:9px;background:var(--soft);font-weight:500;font-size:14.5px;line-height:1.3}
-.parts button::before,.rts i{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
+.rts{padding-top:1px;margin-bottom:-7px}
+.rts::before{content:"";float:right;width:40px;height:36px} /* only the first row makes room for the button that closes the card */
+.rts button{margin:0 7px 7px 0;vertical-align:top;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 12px;border-radius:9px;background:var(--soft);font-weight:500;font-size:14.5px;line-height:1.3}
+.rts i{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
 .rts button[aria-pressed=false] i{background:none;box-shadow:inset 0 0 0 1.8px var(--c)}
-.parts button[aria-pressed=true],.rts button[aria-pressed=true]{background:var(--c);color:#fff;font-weight:600}
-.parts button[aria-pressed=true]::before,.rts button[aria-pressed=true] i{background:#fff}
+.rts button[aria-pressed=true]{background:var(--c);color:#fff;font-weight:600}
+.rts button[aria-pressed=true] i{background:#fff}
 .part{display:flex;align-items:center;gap:8px;margin-top:22px;font:700 18px/1.4 var(--serif)}
 .part::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
 .part small{font:400 13px/1.3 var(--sans);color:var(--sub)}
@@ -231,7 +231,7 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
   #shut,#back{top:14px}
   #ctl{right:16px;bottom:20px}
   .row:hover,.stops button:hover,#ctl button:hover{background:var(--soft)}
-  .chip:hover:not(:disabled),.chs button[aria-pressed=false]:hover,.parts button[aria-pressed=false]:hover,.rts button[aria-pressed=false]:hover{background:var(--soft-2)}
+  .chip:hover:not(:disabled),.chs button[aria-pressed=false]:hover,.rts button[aria-pressed=false]:hover{background:var(--soft-2)}
   #foot .chip[data-step="1"]:hover:not(:disabled){background:#164652}
   #toast{left:408px}
 }
