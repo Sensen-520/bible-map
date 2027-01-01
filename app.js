@@ -1,9 +1,9 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = 'd548ad14';
+const V = '2439b158';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const INK = '#15161c', SIGN = '#1b4aa6', HALO = '#fbf4e2', SEA = '#9fd0d3', LAND = '#ece3cb', RED = '#a92a1c', GREEN = '#2c6b41', BROWN = '#5a2a12', WATER = '#1d5f72';
+const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
 const SERIF = '"BM Serif","Noto Serif TC","Source Han Serif TC","Songti TC",PMingLiU,serif';
 const SANS = '-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif';
 const wide = matchMedia('(min-width:860px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -58,7 +58,11 @@ for (const l of byChapter.values()) l.sort((a, b) => a[0] - b[0] || weight(a[1])
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 const feat = (geometry, properties = {}) => ({ type: 'Feature', geometry, properties });
 const fc = features => ({ type: 'FeatureCollection', features });
-const soft = (c, t = .3) => mix(c, LAND, t);
+/** the same colour, but quiet: less strong, then mixed with the colour of the land */
+const soft = (c, t = .3) => {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), y = .3 * r + .59 * g + .11 * b, q = v => Math.round(Math.min(255, (v * .74 + y * .26) * .55 + 255 * .45 - 14)).toString(16).padStart(2, '0');
+  return mix('#' + q(r) + q(g) + q(b), LAND, Math.min(.8, t + .12));
+};
 const NTC = { asia: '#f2b183', gal: '#c9d67f', bith: '#b9b5e3', pont: '#d9b6dc', capp: '#ecd37a', lyc: '#f1c4b4', pam: '#f0a9b0', cil: '#a5d6ae', syr: '#f3c46f', jud: '#dcd98c', cyp: '#eab38f', cre: '#d9c06a', mac: '#a9d08d', ach: '#f6dc86' };
 const DIC = { gal: '#bcd98c', sam: '#f6d784', jud: '#f2ab86', dec: '#c7bbe6', per: '#9fd3b8', phi: '#ecc3dc', pho: '#dccf98', idu: '#e3c39c' };
 const OTC = { egy: '#f3d06a', cus: '#d9b27a', mid: '#e6bd95', arm: '#f0b98f', pad: '#d8c4e6', ass: '#ee9a7c', bab: '#a9b0e4', ela: '#f3b6c2', med: '#8fd0b4', per: '#a9d57f', arr: '#c9c2a0' };
@@ -68,7 +72,7 @@ const src = data => ({ type: 'geojson', data, maxzoom: 10, tolerance: .3, buffer
 const ew = (w, k = 1) => ['interpolate', ['exponential', 1.25], ['zoom'], 3, w * .3 * k, 5, w * .55 * k, 7, w * .95 * k, 10, w * 1.5 * k];
 const RIVER = { nile: ['Nile', 'El Bahr el Abyad', 'Damietta Branch', 'Rosetta Branch'], euph: ['Euphrates', 'Firat', 'Al Furat', 'Shatt al Arab', 'Shatt al Hillah'], tigr: ['Tigris', 'Dicle', 'Shatt al Arab'], jord: ['jordan'], jabb: ['jabbok'], arno: ['arnon'], kish: ['kishon'] };
 const LAKE = { salt: 'salt', galil: 'galilee' };
-const rows = [[60, '#cfe9e6'], [53, SEA], [43, '#7bb8c0'], [37, SEA], [28, '#cfe9e6'], [22, SEA], [14, '#6fb0b9'], [9, SEA]];
+const rows = [[34, '#d0e4e7', 26], [13, '#dcebed', 9]]; // the sea gets a little lighter towards the coast
 const cross = (a, b) => ['interpolate', ['linear'], ['zoom'], 7, ['case', ['==', ['get', 'f'], 1], a, 1], 7.5, ['case', ['==', ['get', 'f'], 1], b, 1]];
 const style = {
   version: 8,
@@ -87,28 +91,27 @@ const style = {
   },
   layers: [
     { id: 'sea', type: 'background', paint: { 'background-color': SEA } },
-    ...rows.map(([w, c], i) => ({ id: 'row' + i, type: 'line', source: 'land', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c, 'line-width': ew(w) } })),
+    ...rows.map(([w, c, z], i) => ({ id: 'row' + i, type: 'line', source: 'land', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c, 'line-width': ew(w), 'line-blur': ew(z) } })),
     { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': LAND, 'fill-antialias': false } },
     ...['all', 'N', 'O', 'E'].map(m => ({ id: 'tint-' + m, type: 'fill', source: m, filter: ['!=', ['get', 'f'], 2], layout: { visibility: m === 'all' ? 'visible' : 'none' }, paint: { 'fill-color': ['get', 'c'], 'fill-opacity': cross(1, m === 'all' || m === 'E' ? 1 : 0), 'fill-antialias': true } })),
     ...['N', 'O'].map(m => ({ id: 'tint2-' + m, type: 'fill', source: m, minzoom: 7, filter: ['==', ['get', 'f'], 2], layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'c'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0, 7.5, 1] } })),
-    { id: 'rivers', type: 'line', source: 'rivers', filter: ['<=', ['get', 's'], ['step', ['zoom'], 3, 5, 5, 6.5, 9]], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#5fa3b3', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['case', ['<=', ['get', 's'], 3], .9, .4], 7, ['case', ['<=', ['get', 's'], 3], 2.6, 1.3], 11, ['case', ['<=', ['get', 's'], 3], 5, 3]] } },
+    { id: 'rivers', type: 'line', source: 'rivers', filter: ['<=', ['get', 's'], ['step', ['zoom'], 3, 5, 5, 6.5, 9]], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#a3c9d1', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['case', ['<=', ['get', 's'], 3], .8, .3], 7, ['case', ['<=', ['get', 's'], 3], 2, 1], 11, ['case', ['<=', ['get', 's'], 3], 4, 2.4]] } },
     { id: 'lakes', type: 'fill', source: 'lakes', paint: { 'fill-color': SEA } },
-    { id: 'lakeline', type: 'line', source: 'lakes', paint: { 'line-color': '#2f6f7d', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, .5, 8, 1.3, 11, 2] } },
-    { id: 'sel-fill', type: 'fill', source: 'sel', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#c8371f', 'fill-opacity': .2 } },
-    { id: 'border0', type: 'line', source: 'borders', layout: { 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-opacity': .75, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.6, 6, 3, 10, 5] } },
-    { id: 'border', type: 'line', source: 'borders', layout: { 'line-join': 'round' }, paint: { 'line-color': SIGN, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, .9, 6, 1.7, 10, 2.8], 'line-dasharray': [3, 1.8] } },
-    { id: 'soft', type: 'line', source: 'soft', minzoom: 7, paint: { 'line-color': SIGN, 'line-opacity': .65, 'line-width': 1.4, 'line-dasharray': [1.5, 2] } },
-    { id: 'coast', type: 'line', source: 'land', layout: { 'line-join': 'round' }, paint: { 'line-color': INK, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, .7, 6, 1.3, 9, 2, 12, 2.6] } },
-    { id: 'sel-line', type: 'line', source: 'sel', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': RED, 'line-width': ['case', ['==', ['geometry-type'], 'Polygon'], 2.6, 5], 'line-opacity': .95 } },
-    { id: 'way0', type: 'line', source: 'way', filter: ['!=', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': HALO, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 5, 7, 8.5], 'line-offset': ['get', 'o'] } },
-    { id: 'way', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'l'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 2.4, 7, 4.6], 'line-offset': ['get', 'o'] } },
-    { id: 'waysea', type: 'line', source: 'way', filter: ['==', ['get', 't'], 's'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 2.4, 7, 4.2], 'line-dasharray': [2.2, 1.3], 'line-offset': ['get', 'o'] } }
-    ,{ id: 'waydot', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3, 7, 5.4], 'line-dasharray': [.01, 1.9], 'line-offset': ['get', 'o'] } }
+    { id: 'lakeline', type: 'line', source: 'lakes', paint: { 'line-color': '#86abb3', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, .4, 8, .9, 11, 1.3] } },
+    { id: 'sel-fill', type: 'fill', source: 'sel', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': RED, 'fill-opacity': ['case', ['has', 'many'], .11, ['has', 'small'], .24, .12] } },
+    { id: 'border', type: 'line', source: 'borders', layout: { 'line-join': 'round' }, paint: { 'line-color': '#9db0c4', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, .7, 6, 1.2, 10, 1.9], 'line-dasharray': [4, 2.6] } },
+    { id: 'soft', type: 'line', source: 'soft', minzoom: 7, paint: { 'line-color': '#9db0c4', 'line-opacity': .8, 'line-width': 1.1, 'line-dasharray': [1.5, 2.4] } },
+    { id: 'coast', type: 'line', source: 'land', layout: { 'line-join': 'round' }, paint: { 'line-color': '#86a7ae', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, .45, 6, .85, 9, 1.3, 12, 1.8] } },
+    { id: 'sel-line', type: 'line', source: 'sel', filter: ['!', ['has', 'small']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': RED, 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 3.4, ['has', 'many'], 1, 1.5], 'line-opacity': ['case', ['has', 'many'], .6, .85] } },
+    { id: 'way0', type: 'line', source: 'way', filter: ['!=', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': PAPER, 'line-opacity': .9, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3.6, 7, 6], 'line-offset': ['get', 'o'] } },
+    { id: 'way', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'l'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.7, 7, 3], 'line-offset': ['get', 'o'] } },
+    { id: 'waysea', type: 'line', source: 'way', filter: ['==', ['get', 't'], 's'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.7, 7, 2.8], 'line-dasharray': [2.6, 1.7], 'line-offset': ['get', 'o'] } }
+    ,{ id: 'waydot', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 2.2, 7, 3.8], 'line-dasharray': [.01, 2], 'line-offset': ['get', 'o'] } }
   ]
 };
 const HOME = wide.matches ? [[17.5, 26.6], [48.8, 42.4]] : [[21.6, 25.5], [46.2, 42.5]];
 let map;
-try { map = new ML.Map({ container: 'map', style, bounds: HOME, fitBoundsOptions: { padding: wide.matches ? { left: 420, top: 20, right: 20, bottom: 20 } : { top: 130, left: 4, right: 4, bottom: 10 } }, minZoom: 2.3, maxZoom: 13.6, maxBounds: [[-26, -7], [87, 62]], renderWorldCopies: false, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, fadeDuration: 0, canvasContextAttributes: { antialias: true } }); }
+try { map = new ML.Map({ container: 'map', style, bounds: HOME, fitBoundsOptions: { padding: wide.matches ? { left: 420, top: 20, right: 20, bottom: 20 } : { top: 112, left: 4, right: 4, bottom: 10 } }, minZoom: 2.3, maxZoom: 13.6, maxBounds: [[-26, -7], [87, 62]], renderWorldCopies: false, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, fadeDuration: 0, canvasContextAttributes: { antialias: true } }); }
 catch (e) { clearTimeout(slow); fail('這個瀏覽器畫不出地圖。<br>請換新版的 Safari 或 Chrome 再打開一次。'); throw e; }
 map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation?.();
 window.__map = map;
@@ -118,10 +121,10 @@ async function mountains() {
     const [b, box] = await Promise.all([grab('data/relief.webp', 'blob'), grab('data/relief.json')]), im = await createImageBitmap(b), c = document.createElement('canvas');
     c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
-    for (let i = 0; i < p.length; i += 4) { const v = p[i] - 128, a = Math.abs(v); if (v < 0) { p[i] = 74; p[i + 1] = 44; p[i + 2] = 20; p[i + 3] = a < 5 ? 0 : a * 1.5; } else { p[i] = 255; p[i + 1] = 252; p[i + 2] = 240; p[i + 3] = a < 5 ? 0 : a * 1.15; } }
+    for (let i = 0; i < p.length; i += 4) { const v = p[i] - 128, a = Math.abs(v); if (v < 0) { p[i] = 92; p[i + 1] = 78; p[i + 2] = 62; p[i + 3] = a < 7 ? 0 : a * 1.25; } else { p[i] = 255; p[i + 1] = 255; p[i + 2] = 252; p[i + 3] = a < 7 ? 0 : a * 1.1; } }
     g.putImageData(d, 0, 0); const [w, e, s, n] = box;
     map.addSource('relief', { type: 'canvas', canvas: c, animate: false, coordinates: [[w, n], [e, n], [e, s], [w, s]] });
-    map.addLayer({ id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 3, .42, 5.6, .5, 6.8, .36, 7.8, .2, 9, .09, 10.4, 0], 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'rivers');
+    map.addLayer({ id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 3, .3, 5.6, .34, 6.8, .24, 7.8, .12, 9, .05, 10, 0], 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'rivers');
   } catch (e) { console.warn('relief', e); }
 }
 
@@ -133,7 +136,7 @@ let VW = 0, VH = 0, R = 1, mode = 'all', sel = null, focus = null, onRoutes = ne
 const items = [];
 for (const e of places) if (e.lo != null && !e.sea) items.push({ k: 'dot', e, x: MX(e.lo), y: MY(e.la) });
 for (const e of areas) items.push({ k: 'area', e, x: MX(e.lo), y: MY(e.la) });
-for (const e of lands) if (!e.a) items.push({ k: 'sign', e, x: MX(e.lo), y: MY(e.la) });
+for (const e of lands) items.push({ k: 'sign', e, x: MX(e.lo), y: MY(e.la) });
 for (const e of waters) e.sea.forEach(([lo, la, a, b], i) => items.push({ k: 'sea', e, i, z0: a, z1: b, x: MX(lo), y: MY(la) }));
 for (const e of towns) items.push({ k: 'town', e, x: MX(e.lo), y: MY(e.la) });
 for (const it of items) { it.a = 0; it.on = null; }
@@ -141,37 +144,35 @@ const itemOf = new Map(); for (const it of items) if (!itemOf.has(it.e)) itemOf.
 
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 const sprites = new Map();
+/** how each kind of name is written: weight, serif or not, colour, colour behind it, its width, space between the characters, height of the line */
+const HAND = {
+  name: [700, 1, INK, 'rgba(255,253,248,.94)', 3.2, .01, 1.26], area: [500, 1, BROWN, 'rgba(255,253,248,.85)', 3, .15, 1.26], water: [500, 1, WATER, 'rgba(255,253,248,.9)', 3, .03, 1.26], sea: [500, 1, WATER, 'rgba(213,230,233,.9)', 2.4, .2, 1.26],
+  sign: [600, 0, TODAY, 'rgba(255,253,248,.94)', 3, .01, 1.3], asked: [700, 1, '#8c3a22', 'rgba(255,253,248,.92)', 3.2, .12, 1.26], big: [600, 0, '#5f83ab', 'rgba(255,253,248,.8)', 2.8, .1, 1.3], hot: [700, 0, TODAY, 'rgba(255,253,248,.94)', 3.4, .06, 1.3]
+};
 /** lines of text drawn once and kept: [text, kind, size]; al = l | c | r */
 function sprite(key, lines, al) {
   let s = sprites.get(key); if (s) { sprites.delete(key); sprites.set(key, s); return s; }
   let w = 0, h = 0; const L = lines.map(([t, k, fs]) => {
-    const sp = k === 'area' ? fs * .14 : k === 'sea' ? fs * .2 : 0, serif = k !== 'sign' && k !== 'big';
-    meas.font = `${serif ? 900 : 600} ${fs}px ${serif ? SERIF : SANS}`; const tw = meas.measureText(t).width + sp * [...t].length - sp, pad = k === 'sign' ? 6.5 : k === 'big' ? fs * .52 : 3.5, lh = k === 'sign' ? fs * 1.62 : k === 'big' ? fs * 1.72 : fs * 1.3;
-    const o = { t, k, fs, sp, tw, w: tw + pad * 2, h: lh, font: meas.font, y: h }; h += lh + (k === 'sign' ? 0 : lines.length > 1 ? .5 : 0); w = Math.max(w, o.w); return o;
+    const [wt, se, , , , ls, lh] = HAND[k], sp = fs * ls; meas.font = `${wt} ${fs}px ${se ? SERIF : SANS}`;
+    const tw = meas.measureText(t).width + sp * ([...t].length - 1), o = { t, k, fs, sp, tw, w: tw + 6, h: fs * lh, font: meas.font, y: h }; h += o.h; w = Math.max(w, o.w); return o;
   });
   const c = document.createElement('canvas'), P = 2; c.width = Math.ceil((w + P * 2) * R); c.height = Math.ceil((h + P * 2) * R); const g = c.getContext('2d'); g.scale(R, R); g.translate(P, P); g.textBaseline = 'middle'; g.lineJoin = 'round';
   for (const o of L) {
-    const x0 = al === 'l' ? 0 : al === 'r' ? w - o.w : (w - o.w) / 2, my = o.y + o.h / 2; g.font = o.font;
-    if (o.k === 'sign' || o.k === 'big') {
-      const b = o.k === 'big' ? 1.9 : 1.3, rd = o.k === 'big' ? 6 : 4.5; g.fillStyle = SIGN; rr(g, x0, o.y, o.w, o.h, rd); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = b; rr(g, x0 + b * 1.25, o.y + b * 1.25, o.w - b * 2.5, o.h - b * 2.5, rd - b * .8); g.stroke(); g.fillStyle = '#fff'; g.fillText(o.t, x0 + (o.w - o.tw) / 2, my + o.fs * .05);
-    } else {
-      const col = o.k === 'area' ? BROWN : o.k === 'sea' ? WATER : o.k === 'brown' ? '#4a2712' : o.k === 'water' ? WATER : INK; let x = x0 + (o.w - o.tw) / 2; g.strokeStyle = o.k === 'sea' ? 'rgba(207,233,230,.85)' : HALO; g.lineWidth = o.k === 'sea' ? 3 : o.fs > 17 ? 5.4 : 4.6; g.fillStyle = col;
-      const put = f => { let q = x; if (!o.sp) return f.call(g, o.t, x, my); for (const ch of o.t) { f.call(g, ch, q, my); q += g.measureText(ch).width + o.sp; } };
-      put(g.strokeText); put(g.fillText);
-    }
+    const [, , col, back, bw] = HAND[o.k], x = (al === 'l' ? 0 : al === 'r' ? w - o.w : (w - o.w) / 2) + 3, my = o.y + o.h / 2; g.font = o.font; g.strokeStyle = back; g.lineWidth = bw; g.fillStyle = col;
+    const put = f => { if (o.sp < .4) return f.call(g, o.t, x, my); let q = x; for (const ch of o.t) { f.call(g, ch, q, my); q += g.measureText(ch).width + o.sp; } }; put(g.strokeText); put(g.fillText);
   }
   s = { c, w, h, P }; sprites.set(key, s); if (sprites.size > 420) sprites.delete(sprites.keys().next().value); return s;
 }
-const big = () => wide.matches ? 1.1 : 1;
-const KINDCOL = { m: 'brown', v: 'brown', r: 'brown', w: 'water' };
+const topEnd = () => $('#top').getBoundingClientRect().bottom;
+const big = () => wide.matches ? 1.06 : 1;
 function art(it, v, al) {
-  const e = it.e, S = big();
-  if (it.k === 'area') { const q = Math.round(Math.max(.7, Math.min(1, .72 + (ZM - 3.2) * .16)) * 12) / 12, fs = [0, 16, 19.5, 25][e.sz] * S * (v === 'h' ? Math.max(1, q * 1.12) : Math.max(q, e.sz === 1 ? .9 : .7)); return sprite(`${e.key}|${v}|${S}|${q}`, v === 'n' || !e.short ? [[e.n.replace(/（.*/, ''), 'area', fs]] : [[e.n.replace(/（.*/, ''), 'area', fs], [e.short, 'sign', 12 * S]], 'c'); }
-  if (it.k === 'sign') return sprite(`${e.key}|${v}|${S}`, [[e.n, 'big', [0, 12.5, 14.5, 17][e.sz] * S * (v === 'h' ? 1.15 : 1)]], 'c');
-  if (it.k === 'sea') { const fs = (e.wkey === 'great' || e.sz === 3 ? 21 : e.wkey && RIVER[e.wkey] ? 15 : 17) * S; return sprite(`${e.key}|${it.i}|${v}|${S}`, e.sg ? [[e.n, 'sea', fs], [e.sg, 'sign', 12 * S]] : [[e.n, 'sea', fs]], 'c'); }
-  if (it.k === 'town') return sprite(`${e.key}|${al}|${S}`, [[e.n.replace(/（.*/, ''), 'sign', (e.sz === 1 ? 12.5 : 11.5) * S]], al);
-  const fs = (v[0] === 'h' ? 21 : e.rank < 40 ? 18 : e.rank < 220 ? 16.5 : 15) * S, L = [[it.say || e.n, KINDCOL[e.k] || 'name', fs]], sg = v[0] === 'h' ? (e.sign || (e.same ? '' : e.co)) : e.sign;
-  if (v !== 'n' && sg) L.push([sg, 'sign', 12 * S]); return sprite(`${it.say || ''}${e.key}|${v}|${al}|${S}`, L, al);
+  const e = it.e, S = big(), up = ZM >= 7.5 ? 1.07 : 1;
+  if (it.k === 'area') { const q = Math.round(Math.max(.86, Math.min(1, .86 + (ZM - 3.6) * .1)) * 16) / 16, n = e.n.replace(/（.*/, ''), k = sel === e || focus?.has(e) ? 'asked' : 'area', fs = [0, 13.5, 15.5, 18.5][e.sz] * S * (v === 'h' ? 1.12 : q); return sprite(`${e.key}|${v}|${k}|${S}|${q}`, v === 'n' || !e.short || e.short === n ? [[n, k, fs]] : [[n, k, fs], [e.short, 'sign', 11 * S]], 'c'); }
+  if (it.k === 'sign') return sprite(`${e.key}|${v}|${S}`, [[e.n, v === 'h' ? 'hot' : 'big', [0, 11, 12, 13.5][e.sz] * S * (v === 'h' ? 1.4 : 1)]], 'c');
+  if (it.k === 'sea') { const fs = (e.wkey === 'great' ? 17 : e.wkey && RIVER[e.wkey] ? 12 : 13.5) * S * (v === 'h' ? 1.15 : 1); return sprite(`${e.key}|${it.i}|${v}|${S}`, e.sg ? [[e.n, 'sea', fs], [e.sg, 'sign', 10.5 * S]] : [[e.n, 'sea', fs]], 'c'); }
+  if (it.k === 'town') return sprite(`${e.key}|${al}|${S}`, [[e.n.replace(/（.*/, ''), 'sign', (e.sz === 1 ? 11.5 : 11) * S]], al);
+  const reg = e.k === 'v' || e.k === 'r', fs = (v[0] === 'h' ? 19 : reg ? 13 : e.rank < 40 ? 15.5 : e.rank < 220 ? 14.2 : 13.2) * S * (v[0] === 'h' ? 1 : up), L = [[it.say || e.n, reg ? 'area' : e.k === 'w' ? 'water' : 'name', fs]], sg = v[0] === 'h' ? (e.sign || (e.same ? '' : e.co)) : e.sign;
+  if (v !== 'n' && sg) L.push([sg, 'sign', (v[0] === 'h' ? 12.5 : 11) * S]); return sprite(`${it.say || ''}${e.key}|${v}|${al}|${S}|${up}`, L, al);
 }
 const SIDES = ['R', 'L', 'B', 'T', 'BR', 'TR', 'BL', 'TL'], AL = { R: 'l', BR: 'l', TR: 'l', L: 'r', BL: 'r', TL: 'r', T: 'c', B: 'c' };
 function spot(side, x, y, w, h, r) {
@@ -186,14 +187,15 @@ function lens() { const a = map.project([0, 20]), b = map.project([40, 50]), kx 
 function allowed(it, z) {
   const e = it.e; if (sel && sel === e) return it.k !== 'sea' || (z >= it.z0 && z <= it.z1 + 2) || it.i === 0;
   if (it.k === 'sea') return z >= it.z0 && z <= it.z1;
-  if (it.k === 'sign') return z >= e.z0;
+  // far away only the countries where something of the Bible happened; a land with the same name takes over from closer by
+  if (it.k === 'sign') return e.a ? mode === 'all' && z < 4.6 && z >= Math.min(e.z0, 3.6) && sel !== e.a && !focus?.has(e.a) : z >= (e.reg || e.ev.length || e.ins.length ? e.z0 : Math.max(5, e.z0 + .8));
   if (focus) return focus.has(e);
   if (mode === 'E') return it.k === 'area' ? AREA_E.has(e.id) && z >= e.z0 - .6 && z <= 9.6 : LAND_E.has(e.id) && z >= 6 && z < 9;
   if (mode === 'R') return it.k === 'area' ? e.te !== 2 && z >= e.z0 && z <= e.z1 && !ONLY_OLD.has(e.id) : false;
-  if (it.k === 'town') return mode === 'all' && z >= [0, 4.8, 5.8, 6.9, 8.3][e.sz];
+  if (it.k === 'town') return mode === 'all' && z >= [0, 5.4, 6.6, 7.8, 9][e.sz];
   const te = mode === 'N' ? 1 : mode === 'O' ? 2 : 3; if (!(e.te & te)) return false;
-  if (it.k === 'area') return z >= e.z0 && z <= e.z1 && (mode === 'O' || !ONLY_OLD.has(e.id));
-  return z >= e.z;
+  if (it.k === 'area') return z >= (mode === 'all' ? Math.max(4.6, e.z0) : e.z0) && z <= e.z1 && (mode === 'O' || !ONLY_OLD.has(e.id));
+  return z >= e.z + (wide.matches ? .1 : .4);
 }
 function worth(it, z) {
   const e = it.e; if (sel === e) return 1e6; if (focus?.has(e)) return (it.k === 'area' ? 9.5e4 : 9e4) - (it.ord || 0) * 10;
@@ -208,28 +210,29 @@ function arrange() {
     if (x < -pad || x > VW + pad || y < -pad || y > VH + pad || !allowed(it, z)) { it.on = null; continue; } it.w = worth(it, z); C.push([it, x, y]);
   }
   C.sort((a, b) => b[0].w - a[0].w); const box = []; let dots = 0;
-  const free = (x, y, w, h, own) => { for (const b of box) if ((!own || b[4] !== own) && x < b[2] && x + w > b[0] && y < b[3] && y + h > b[1]) return false; return true; };
+  const free = (x, y, w, h, own, dot) => { for (const b of box) if ((!own || b[4] !== own) && !(dot && b[5]) && x < b[2] && x + w > b[0] && y < b[3] && y + h > b[1]) return false; return true; };
   // the part of the map that is not covered; once the map is still, names turn to the side where they are not cut off
-  const still = !map.isMoving(), vx0 = wide.matches ? 400 : 0, vy0 = wide.matches ? 0 : $('#top').offsetHeight, vy1 = wide.matches || sheet.hidden ? VH : VH - sheet.offsetHeight;
-  const cr = still && $('#ctl').getBoundingClientRect(), inside = (X, Y, w, h, x, y) => !still || !(X < cr.right && X + w > cr.left && Y < cr.bottom && Y + h > cr.top) && ( x < vx0 || x > VW || y < vy0 || y > vy1 || (X >= vx0 + 2 && X + w <= VW - 2 && Y >= vy0 && Y + h <= vy1));
+  const still = !map.isMoving(), vx0 = wide.matches ? 402 : 0, vy0 = wide.matches ? 0 : topEnd(), vy1 = wide.matches || sheet.hidden ? VH : VH - sheet.offsetHeight;
+  const cr = still && $('#ctl').getBoundingClientRect(), out = (X, Y, w, h) => X + w <= vx0 || X >= VW || Y + h <= vy0 || Y >= vy1,
+    inside = (X, Y, w, h) => !still || (!(X < cr.right + 4 && X + w > cr.left - 4 && Y < cr.bottom + 4 && Y + h > cr.top - 4) && (out(X, Y, w, h) || (X >= vx0 + 3 && X + w <= VW - 3 && Y >= vy0 + 2 && Y + h <= vy1 - 2)));
   // well-known towns keep their dot free, so that the name of a neighbour does not hide them
-  for (const [it, x, y] of C) if (it.k === 'dot') { if (focus?.has(it.e)) box.push([x - 7, y - 7, x + 7, y + 7, it.e]); else if (it.e.rank < 70) box.push([x - 4, y - 4, x + 4, y + 4, it.e]); }
+  for (const [it, x, y] of C) if (it.k === 'dot') { if (focus?.has(it.e)) box.push([x - 7, y - 7, x + 7, y + 7, it.e]); else if (it.e.rank < 70) box.push([x - 4, y - 4, x + 4, y + 4, it.e, 1]); }
   // journeys: the numbers are always there, so names make room for them
-  const stops = []; if (onWay()) { const q = []; for (const s of [...marks()].sort((a, b) => !!b.now - !!a.now || (b.imp || 0) - (a.imp || 0) || a.ix - b.ix)) { const x = MX(s.lo) * K.kx + K.x, y = MY(s.la) * K.ky + K.y; s.tiny = !s.now && q.some(o => Math.abs(o[0] - x) < o[2] + s.r - 3 && Math.abs(o[1] - y) < 17); if (!s.tiny) { q.push([x, y, s.r]); box.push([x - s.r, y - 11, x + s.r, y + 11]); stops.push(s); } } }
+  const stops = []; if (onWay()) { const q = []; for (const s of [...marks()].sort((a, b) => !!b.now - !!a.now || (b.imp || 0) - (a.imp || 0) || a.ix - b.ix)) { const x = MX(s.lo) * K.kx + K.x, y = MY(s.la) * K.ky + K.y; s.tiny = !s.now && q.some(o => Math.abs(o[0] - x) < o[2] + s.r + 1 && Math.abs(o[1] - y) < 19); if (!s.tiny) { q.push([x, y, s.r]); box.push([x - s.r - 1, y - 10.5, x + s.r + 1, y + 10.5]); stops.push(s); } } }
   for (const [it, x, y] of C) {
     const e = it.e, hi = sel === e, fo = focus?.has(e);
     if (it.k === 'dot' || it.k === 'town') {
-      const r = it.k === 'town' ? 3.5 : hi ? 9 : fo ? 6.5 : 5, kinds = it.k === 'town' ? ['n'] : hi ? ['h', 'hn'] : fo ? ['f', 'n'] : z >= 5.6 && e.sign ? ['f', 'n'] : ['n']; let ok = null;
-      if (!hi && !fo && !free(x - r, y - r, r * 2, r * 2, e)) { it.on = null; continue; }
+      const r = it.k === 'town' ? 3.5 : hi ? 9 : fo ? 6.5 : 5, kinds = it.k === 'town' ? ['n'] : hi ? ['h', 'hn'] : fo ? ['f', 'n'] : e.sign && z >= (/^近|旁邊$|^湖|附近$/.test(e.sign) ? 8.7 : 6.1) ? ['f', 'n'] : ['n']; let ok = null;
+      if (!hi && !fo && !free(x - r, y - r, r * 2, r * 2, e, 1)) { it.on = null; continue; }
       const order = it.side ? [it.side, ...SIDES.filter(s => s !== it.side)] : SIDES;
-      outer: for (const whole of still ? [1, 0] : [0]) for (const v of kinds) for (const s of order) { const a = art(it, v, AL[s]), [X, Y] = spot(s, x, y, a.w, a.h, e.k === 'v' || e.k === 'r' ? 0 : r); if (free(X - 2, Y, a.w + 4, a.h, e) && (!whole || inside(X, Y, a.w, a.h, x, y))) { ok = { v, s, X: X - x, Y: Y - y, a }; break outer; } }
+      outer: for (const whole of !still ? [0] : hi || fo ? [1, 0] : [1]) for (const v of kinds) for (const s of order) { const a = art(it, v, AL[s]), [X, Y] = spot(s, x, y, a.w, a.h, e.k === 'v' || e.k === 'r' ? 0 : r); if (free(X - 5, Y - 2, a.w + 10, a.h + 4, e) && (!whole || inside(X, Y, a.w, a.h, x, y))) { ok = { v, s, X: X - x, Y: Y - y, a }; break outer; } }
       if (!ok && hi) { const a = art(it, 'h', 'l'); ok = { v: 'h', s: 'R', X: 13, Y: -a.h / 2, a }; }
       if (ok) { it.side = ok.s; it.on = ok; box.push([x + ok.X - 2, y + ok.Y, x + ok.X + ok.a.w + 2, y + ok.Y + ok.a.h]); box.push([x - r - 1, y - r - 1, x + r + 1, y + r + 1]); }
-      else if (fo || (it.k === 'dot' && z > 6.4 && dots < 160 && e.k !== 'v' && e.k !== 'r')) { dots++; it.on = { dot: 1 }; box.push([x - 3, y - 3, x + 3, y + 3]); } else it.on = null;
+      else if (fo) { dots++; it.on = { dot: 1 }; box.push([x - 3, y - 3, x + 3, y + 3]); } else it.on = null;
     } else {
-      let ok = null; const kinds = it.k !== 'area' ? ['f'] : hi ? ['h', 'f', 'n'] : z < (e.sz === 3 ? 4 : 4.7) || (fo && z < 5.4) ? ['n'] : ['f', 'n'];
+      let ok = null; const kinds = it.k !== 'area' ? ['f'] : hi ? ['h', 'f', 'n'] : z < 5.6 ? ['n'] : ['f', 'n'];
       // a land that was asked for may move its name a little to find room
-      o3: for (const v of kinds) { const a = art(it, v, 'c'); for (const [dx, dy] of it.k !== 'area' ? SHIFT0 : fo ? SHIFT : z < 4.9 && !hi ? (it.on?.sh ? [it.on.sh, ...SHIFT1] : SHIFT1) : SHIFT0) { const X = x - a.w / 2 + dx * a.w, Y = y - a.h / 2 + dy * a.h; if (free(X - 3, Y - 2, a.w + 6, a.h + 4)) { ok = { v, X: X - x, Y: Y - y, a, sh: dx || dy ? [dx, dy] : null }; break o3; } } }
+      o3: for (const v of kinds) { const a = art(it, v, 'c'); for (const [dx, dy] of it.k !== 'area' ? SHIFT0 : fo ? SHIFT : z < 4.9 && !hi ? (it.on?.sh ? [it.on.sh, ...SHIFT1] : SHIFT1) : SHIFT0) { const X = x - a.w / 2 + dx * a.w, Y = y - a.h / 2 + dy * a.h; if (free(X - 7, Y - 4, a.w + 14, a.h + 8) && (hi || inside(X, Y, a.w, a.h))) { ok = { v, X: X - x, Y: Y - y, a, sh: dx || dy ? [dx, dy] : null }; break o3; } } }
       if (!ok && hi) { const a = art(it, it.k === 'area' ? 'h' : 'f', 'c'); ok = { v: 'h', X: -a.w / 2, Y: -a.h / 2, a }; }
       it.on = ok; if (ok) box.push([x + ok.X - 3, y + ok.Y - 2, x + ok.X + ok.a.w + 3, y + ok.Y + ok.a.h + 2]);
     }
@@ -237,8 +240,8 @@ function arrange() {
   // names beside the stops of a journey
   named.length = 0; if (onWay()) for (const s of stops.sort((a, b) => b.w - a.w)) {
     const x = MX(s.lo) * K.kx + K.x, y = MY(s.la) * K.ky + K.y, e = s.p, S = big(), v = s.now ? 'h' : 'f'; let ok = null;
-    const mk = (al, full) => sprite(`r|${s.n}|${v}|${al}|${full}|${S}`, full && e && e.sign ? [[s.n, 'name', (s.now ? 20 : 16.5) * S], [e.sign, 'sign', 12 * S]] : [[s.n, 'name', (s.now ? 20 : 16.5) * S]], al);
-    o2: for (const whole of still ? [1, 0] : [0]) for (const full of z > 5 || s.now ? [true, false] : [false]) for (const sd of SIDES) { const a = mk(AL[sd], full), [X, Y] = spot(sd, x, y, a.w, a.h, sd === 'B' || sd === 'T' ? 11 : s.r); if (free(X - 2, Y, a.w + 4, a.h) && (!whole || inside(X, Y, a.w, a.h, x, y))) { ok = { X: X - x, Y: Y - y, a }; break o2; } }
+    const mk = (al, full) => sprite(`r|${s.n}|${v}|${al}|${full}|${S}`, full && e && e.sign ? [[s.n, 'name', (s.now ? 18 : 14.5) * S], [e.sign, 'sign', 11 * S]] : [[s.n, 'name', (s.now ? 18 : 14.5) * S]], al);
+    o2: for (const whole of still ? [1, 0] : [0]) for (const full of z > 6 || s.now ? [true, false] : [false]) for (const sd of SIDES) { const a = mk(AL[sd], full), [X, Y] = spot(sd, x, y, a.w, a.h, sd === 'B' || sd === 'T' ? 9.5 : s.r); if (free(X - 3, Y - 1, a.w + 6, a.h + 2) && (!whole || inside(X, Y, a.w, a.h, x, y))) { ok = { X: X - x, Y: Y - y, a }; break o2; } }
     if (!ok && s.now) { const a = mk('l', true); ok = { X: s.r + 3, Y: -a.h / 2, a }; } if (ok) { box.push([x + ok.X - 2, y + ok.Y, x + ok.X + ok.a.w + 2, y + ok.Y + ok.a.h]); named.push([s, ok]); }
   }
   map.triggerRepaint();
@@ -248,9 +251,9 @@ const named = [];
 let markCache = null;
 function marks() {
   const key = [...onRoutes].join() + '|' + (cur ? cur.r.k + cur.i : ''); if (markCache?.key === key) return markCache.l;
-  const m = new Map(); for (const r of routes) if (onRoutes.has(r.k)) for (const s of r.stops) { const k = s.lo.toFixed(3) + s.la.toFixed(3); if (!m.has(k)) m.set(k, { lo: s.lo, la: s.la, p: s.p, n: s.n.replace(/的對面$/, ''), no: [], cols: [], w: 0, r: 11, ix: s.no, first: [r, s.i] }); const q = m.get(k); if (!q.no.includes(s.no)) q.no.push(s.no); if (r.g === 'E') q.imp = Math.max(q.imp || 0, MAIN.get(s.no) || 0); if (!q.cols.includes(r.col)) q.cols.push(r.col); if (cur && cur.r === r && cur.r.stops[cur.i].lo === s.lo && cur.r.stops[cur.i].la === s.la) q.now = true; }
-  const one = onRoutes.size === 1 || mode === 'E', l = [...m.values()]; meas.font = `700 13px ${SANS}`;
-  for (const q of l) { q.t = one ? q.no.join('·') : ''; q.r = one ? Math.max(11, meas.measureText(q.t).width / 2 + 5.5) : 7; q.w = (q.now ? 1e5 : 0) + (q.imp || 0) * 1e3 + (q.p ? 1000 - q.p.rank : 0); }
+  const m = new Map(); for (const r of routes) if (onRoutes.has(r.k)) for (const s of r.stops) { const k = s.lo.toFixed(3) + s.la.toFixed(3); if (!m.has(k)) m.set(k, { lo: s.lo, la: s.la, p: s.p, n: s.n.replace(/的對面$/, ''), no: [], cols: [], w: 0, r: 9.5, ix: s.no, first: [r, s.i] }); const q = m.get(k); if (!q.no.includes(s.no)) q.no.push(s.no); if (r.g === 'E') q.imp = Math.max(q.imp || 0, MAIN.get(s.no) || 0); if (!q.cols.includes(r.col)) q.cols.push(r.col); if (cur && cur.r === r && cur.r.stops[cur.i].lo === s.lo && cur.r.stops[cur.i].la === s.la) q.now = true; }
+  const one = onRoutes.size === 1 || mode === 'E', l = [...m.values()]; meas.font = `700 11.5px ${SANS}`;
+  for (const q of l) { q.t = one ? q.no.join('·') : ''; q.r = one ? Math.max(9.5, meas.measureText(q.t).width / 2 + 5) : 5; q.w = (q.now ? 1e5 : 0) + (q.imp || 0) * 1e3 + (q.p ? 1000 - q.p.rank : 0); }
   markCache = { key, l }; return l;
 }
 let last = 0;
@@ -272,33 +275,30 @@ function draw() {
 function one(it) {
   const x = it.x * K.kx + K.x, y = it.y * K.ky + K.y, e = it.e, o = it.old; if (x < -160 || x > VW + 160 || y < -120 || y > VH + 120) return; cx.globalAlpha = it.a;
   if (it.k === 'dot') mark(e, x, y, sel === e ? 2 : focus?.has(e) ? 1 : o.dot ? -1 : 0);
-  else if (it.k === 'town') { cx.fillStyle = '#fff'; cx.fillRect(x - 4, y - 4, 8, 8); cx.fillStyle = SIGN; cx.fillRect(x - 2.8, y - 2.8, 5.6, 5.6); }
+  else if (it.k === 'town') { cx.beginPath(); cx.arc(x, y, 3.4, 0, 7); cx.fillStyle = PAPER; cx.fill(); cx.beginPath(); cx.arc(x, y, 2.1, 0, 7); cx.fillStyle = TODAY; cx.fill(); }
   if (o.a) cx.drawImage(o.a.c, x + o.X - o.a.P, y + o.Y - o.a.P, o.a.c.width / R, o.a.c.height / R);
 }
 function mark(e, x, y, lv) {
-  if (lv === 2) { cx.beginPath(); cx.arc(x, y, 15, 0, 7); cx.strokeStyle = HALO; cx.lineWidth = 7; cx.stroke(); cx.strokeStyle = RED; cx.lineWidth = 3.6; cx.stroke(); }
-  const r = lv === 2 ? 7 : lv === 1 ? 6 : lv === -1 ? 2.9 : 4.6; cx.lineWidth = lv === -1 ? 1.2 : 1.9; cx.strokeStyle = INK;
-  if (lv < 1 && (e.k === 'v' || e.k === 'r')) return;
-  if (e.k === 'm') { const s = r * 1.45; cx.beginPath(); cx.moveTo(x, y - s); cx.lineTo(x + s, y + s * .75); cx.lineTo(x - s, y + s * .75); cx.closePath(); cx.strokeStyle = HALO; cx.lineWidth = 4; cx.stroke(); cx.fillStyle = '#7a4a1e'; cx.fill(); cx.strokeStyle = INK; cx.lineWidth = 1.5; cx.stroke(); return; }
-  cx.beginPath(); cx.arc(x, y, r + 1.9, 0, 7); cx.fillStyle = HALO; cx.fill(); cx.beginPath(); cx.arc(x, y, r, 0, 7);
-  cx.fillStyle = e.k === 'w' ? '#4f9db0' : e.te === 2 ? GREEN : RED; cx.fill();
-  if (e.te === 3 && e.k !== 'w') { cx.beginPath(); cx.arc(x, y, r, -Math.PI / 2, Math.PI / 2); cx.fillStyle = GREEN; cx.fill(); cx.beginPath(); cx.arc(x, y, r, 0, 7); } cx.stroke();
+  if (lv === 2) { cx.beginPath(); cx.arc(x, y, 11.5, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 5; cx.stroke(); cx.strokeStyle = RED; cx.lineWidth = 2; cx.stroke(); }
+  if (lv < 1 && (e.k === 'v' || e.k === 'r')) return; const r = lv === 2 ? 5.4 : lv === 1 ? 4.6 : 3.2, col = lv > 0 ? RED : e.k === 'w' ? WATER : e.k === 'm' ? '#8d7158' : '#4a4038';
+  cx.beginPath(); if (e.k === 'm') { const s = r * 1.5; cx.moveTo(x, y - s); cx.lineTo(x + s, y + s * .72); cx.lineTo(x - s, y + s * .72); cx.closePath(); cx.lineJoin = 'round'; } else cx.arc(x, y, r, 0, 7);
+  cx.strokeStyle = PAPER; cx.lineWidth = 3.2; cx.stroke(); cx.fillStyle = col; cx.fill();
 }
-function pin(x, y) { cx.globalAlpha = 1; cx.beginPath(); cx.arc(x, y, 9, 0, 7); cx.strokeStyle = HALO; cx.lineWidth = 7; cx.stroke(); cx.strokeStyle = RED; cx.lineWidth = 3.4; cx.stroke(); cx.beginPath(); cx.arc(x, y, 2.6, 0, 7); cx.fillStyle = RED; cx.fill(); }
+function pin(x, y) { cx.globalAlpha = 1; cx.beginPath(); cx.arc(x, y, 8, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 5; cx.stroke(); cx.strokeStyle = RED; cx.lineWidth = 2; cx.stroke(); cx.beginPath(); cx.arc(x, y, 2.4, 0, 7); cx.fillStyle = RED; cx.fill(); }
 function badge(s, x, y) {
-  if (s.tiny) { cx.globalAlpha = 1; cx.beginPath(); cx.arc(x, y, 5.4, 0, 7); cx.fillStyle = HALO; cx.fill(); cx.beginPath(); cx.arc(x, y, 3.8, 0, 7); cx.fillStyle = s.cols[0]; cx.fill(); return; }
-  cx.globalAlpha = 1; const h = s.t ? 11 : 7, r = s.r, big_ = s.now ? 4 : 0;
-  if (big_) { rr(cx, x - r - 5, y - h - 5, (r + 5) * 2, (h + 5) * 2, h + 5); cx.fillStyle = INK; cx.fill(); rr(cx, x - r - 2.6, y - h - 2.6, (r + 2.6) * 2, (h + 2.6) * 2, h + 2.6); cx.fillStyle = '#ffd766'; cx.fill(); }
-  else { rr(cx, x - r - 1.8, y - h - 1.8, (r + 1.8) * 2, (h + 1.8) * 2, h + 1.8); cx.fillStyle = HALO; cx.fill(); }
+  cx.globalAlpha = 1; if (s.tiny) { cx.beginPath(); cx.arc(x, y, 2.7, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 2.6; cx.stroke(); cx.fillStyle = s.cols[0]; cx.fill(); return; }
+  const h = s.t ? 9.5 : 5, r = s.t ? s.r : 5;
+  if (s.now) { rr(cx, x - r - 5, y - h - 5, (r + 5) * 2, (h + 5) * 2, h + 5); cx.fillStyle = s.cols[0]; cx.fill(); }
+  rr(cx, x - r - (s.now ? 2.8 : 1.6), y - h - (s.now ? 2.8 : 1.6), (r + (s.now ? 2.8 : 1.6)) * 2, (h + (s.now ? 2.8 : 1.6)) * 2, h + (s.now ? 2.8 : 1.6)); cx.fillStyle = PAPER; cx.fill();
   rr(cx, x - r, y - h, r * 2, h * 2, h); cx.fillStyle = s.cols[0]; cx.fill();
   if (!s.t && s.cols.length > 1) s.cols.forEach((c, i) => { const a = i / s.cols.length * 6.283 - 1.571; cx.beginPath(); cx.moveTo(x, y); cx.arc(x, y, h, a, a + 6.283 / s.cols.length); cx.fillStyle = c; cx.fill(); });
-  if (s.t) { cx.fillStyle = '#fff'; cx.font = `700 13px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(s.t, x, y + .8); cx.textAlign = 'left'; }
+  if (s.t) { cx.fillStyle = '#fff'; cx.font = `700 11.5px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(s.t, x, y + .6); cx.textAlign = 'left'; }
 }
 function arrows() {
   cx.globalAlpha = 1; for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) {
     if (!p.mid) { let s = 0; const d = p.c.slice(1).map((q, i) => { const l = Math.hypot(MX(q[0]) - MX(p.c[i][0]), MY(q[1]) - MY(p.c[i][1])); s += l; return s; }), i = d.findIndex(v => v >= s * .52); p.len = s; p.mid = [p.c[i], p.c[i + 1]]; }
     if (p.len * K.kx < 64) continue; const [a, b] = p.mid, x0 = MX(a[0]) * K.kx + K.x, y0 = MY(a[1]) * K.ky + K.y, x = MX(b[0]) * K.kx + K.x, y = MY(b[1]) * K.ky + K.y; if (x < 0 || x > VW || y < 0 || y > VH) continue;
-    const o = offs(r.k), t = Math.atan2(y - y0, x - x0); cx.save(); cx.translate(x - Math.sin(t) * o, y + Math.cos(t) * o); cx.rotate(t); cx.beginPath(); cx.moveTo(-7, -7.5); cx.lineTo(8, 0); cx.lineTo(-7, 7.5); cx.closePath(); cx.lineJoin = 'round'; cx.strokeStyle = HALO; cx.lineWidth = 4; cx.stroke(); cx.fillStyle = r.col; cx.fill(); cx.restore();
+    const o = offs(r.k), t = Math.atan2(y - y0, x - x0); cx.save(); cx.translate(x - Math.sin(t) * o, y + Math.cos(t) * o); cx.rotate(t); cx.beginPath(); cx.moveTo(-5, -5); cx.lineTo(5.6, 0); cx.lineTo(-5, 5); cx.closePath(); cx.lineJoin = 'round'; cx.strokeStyle = PAPER; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = r.col; cx.fill(); cx.restore();
   }
 }
 const offs = k => { if (mode === 'E') return 0; const l = routes.filter(r => onRoutes.has(r.k)).map(r => r.k), n = l.length; return n < 2 ? 0 : (l.indexOf(k) - (n - 1) / 2) * 5; };
@@ -434,9 +434,9 @@ function cardArea(e) {
 }
 function cardLand(c) {
   const a = c.a, own = a && flat(a.n) !== flat(c.n), reg = (c.reg || '').split(/[、；]/).filter(Boolean).filter(n => !(a && (n === a.n || n === c.n))), l = insList(c, c.ins), seen = new Set(c.ev.map(e => e[0])), ev = [...c.ev, ...(a ? a.ev.filter(e => !seen.has(e[0])) : [])];
-  return `<div class="ttl"><span class="sign" style="font-size:25px;padding:3px 14px;border-radius:9px">${esc(c.n)}</span><span class="ex">${['palestine', 'gaza-strip', 'golan'].includes(c.id) ? '現在的地方' : '現在的國家'}</span></div>${own ? `<p class="note" style="font-size:16px">聖經裡寫「${esc(a.n)}」${a.v.filter(v => flat(v) !== flat(c.n)).length ? `，舊版寫「${a.v.filter(v => flat(v) !== flat(c.n)).slice(0, 2).join('」「')}」` : ''}</p>` : ''}${a?.note && !own ? `<p class="note">${esc(a.note)}</p>` : ''}${reg.length ? `<div class="sec"><h3>聖經裡，這裡叫</h3><div class="chips">${reg.map(n => { const r = find1(n) || places.find(p => p.n === n) || places.find(p => p.v.includes(n)); return r ? chip(r.c || r) : `<span class="chip" style="border-color:var(--line)">${esc(n)}</span>`; }).join('')}</div></div>` : ''}${evs(ev)}${l.length ? `<div class="sec"><h3>這裡的聖經地點</h3>${chipsMore(l, 14)}</div>` : reg.length || ev.length ? '' : '<p class="note">這張地圖上，沒有聖經地點在這個國家。</p>'}${a ? verseList(a.vs, `聖經裡提到${esc(a.n)}`) : ''}`;
+  return `<div class="ttl"><h2 class="td">${esc(c.n)}</h2><span class="ex">${['palestine', 'gaza-strip', 'golan'].includes(c.id) ? '現在的地方' : '現在的國家'}</span></div>${own ? `<p class="note" style="margin-top:2px">聖經裡寫「${esc(a.n)}」${a.v.filter(v => flat(v) !== flat(c.n)).length ? `，舊版寫「${a.v.filter(v => flat(v) !== flat(c.n)).slice(0, 2).join('」「')}」` : ''}</p>` : ''}${a?.note && !own ? `<p class="note">${esc(a.note)}</p>` : ''}${reg.length ? `<div class="sec"><h3>聖經裡，這裡叫</h3><div class="chips">${reg.map(n => { const r = find1(n) || places.find(p => p.n === n) || places.find(p => p.v.includes(n)); return r ? chip(r.c || r) : `<span class="chip" style="background:none">${esc(n)}</span>`; }).join('')}</div></div>` : ''}${evs(ev)}${l.length ? `<div class="sec"><h3>這裡的聖經地點</h3>${chipsMore(l, 14)}</div>` : reg.length || ev.length ? '' : '<p class="note">這張地圖上，沒有聖經地點在這個國家。</p>'}${a ? verseList(a.vs, `聖經裡提到${esc(a.n)}`) : ''}`;
 }
-function cardTown(e) { const nb = close(e, 6, 220); return `<div class="ttl"><span class="sign" style="font-size:24px;padding:3px 13px;border-radius:9px">${esc(e.n)}</span><span class="ex">現在的城市，${esc(e.co)}　${esc(e.lat)}</span></div>${nb.length ? `<div class="sec"><h3>附近的聖經地點</h3><div class="chips">${nb.map(([d, p]) => chip(p, kmt(d))).join('')}</div></div>` : ''}`; }
+function cardTown(e) { const nb = close(e, 6, 220); return `<div class="ttl"><h2 class="td">${esc(e.n)}</h2><span class="ex">現在的城市，${esc(e.co)}　${esc(e.lat)}</span></div>${nb.length ? `<div class="sec"><h3>附近的聖經地點</h3><div class="chips">${nb.map(([d, p]) => chip(p, kmt(d))).join('')}</div></div>` : ''}`; }
 const cardWater = e => `<div class="ttl"><h2>${esc(e.n)}</h2><span class="ex">現在的名字</span></div><p class="note">畫在地圖上幫你認位置。</p>`;
 const inPoly = (g, lo, la) => { for (const p of g.coordinates) { let c = false; for (const r of p) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [x, y] = r[i], [u, v] = r[j]; if (y > la !== v > la && lo < (u - x) * (la - y) / (v - y) + x) c = !c; } if (c) return true; } return false; };
 function cardAt(s) {
@@ -456,16 +456,16 @@ function cardVerses(s) {
   return `<div class="ttl"><h2>${B.full} ${s.c}${s.v1 ? `:${s.v1}${s.v2 > s.v1 ? '–' + s.v2 : ''}` : ' ' + u}</h2></div><p class="sub">${n ? `提到 ${n} 個地方，地圖上都亮起來了` : '這裡沒有提到地圖上的地名'}　<a target="_blank" rel="noopener" href="${bref(s.b, s.c, s.v1, s.v2)}">讀這段經文</a></p>${n ? `<ul class="ch">${[...g].map(([v, x]) => `<li><span class="n">${v}</span><div class="chips">${x.map(e => chip(e, e.t === 'p' ? (e.sign && !e.sign.startsWith('湖') ? e.sign : e.same ? '' : e.co || '') : e.t === 'a' ? (e.today.length < 12 ? e.today : '') : '')).join('')}</div></li>`).join('')}</ul>` : ''}${s.v1 ? `<div class="pg"><button type="button" class="chip" data-go="v=${B.ab}${s.c}">看整${u}</button></div>` : ''}<div class="pg">${t(p, '‹')}${t(q, '›').replace(/^(<button[^>]*>)› (.*)<\/button>$/, '$1$2 ›</button>')}</div>`;
 }
 const cardBook = b => { const B = books[b]; return `<div class="ttl"><h2>${B.full}</h2></div><p class="sub">選一${b === 18 ? '篇' : '章'}，看那裡提到的地方。灰色的沒有提到地名。</p><div class="grid">${Array.from({ length: B.ch }, (_, i) => { const n = chap(b, i + 1).length; return `<button type="button" data-go="v=${B.ab}${i + 1}" ${n ? '' : 'disabled'}>${i + 1}</button>`; }).join('')}</div>`; };
-const cardScan = s => { const l = s.list; return `<div class="ttl"><h2>這段話裡的地名</h2></div><p class="sub">找到 ${l.length} 個，地圖上都亮起來了</p><ul class="stops" style="--c:${RED}">${l.map(e => { const m = e.t === 'c' ? '現在的國家' : e.sign || e.today || e.co || '', x = e.ev?.[0] || e.a?.ev?.[0]; return `<li><button type="button" data-go="${esc(e.key)}"><span class="mk" style="width:30px;flex:none;display:grid;place-items:center"><i class="${dotcls(e)}"></i></span><span><b>${esc(e.n)}</b>${m ? `<small style="white-space:normal">${esc(m)}${e.co && e.sign ? '，' + esc(e.co) : ''}</small>` : ''}${x ? `<span>${esc(x[0])}</span>` : ''}</span></button></li>`; }).join('')}</ul>`; };
+const cardScan = s => { const l = s.list; return `<div class="ttl"><h2>這段話裡的地名</h2></div><p class="sub">找到 ${l.length} 個，地圖上都亮起來了</p><ul class="stops">${l.map(e => { const m = e.t === 'c' ? '現在的國家' : e.sign || e.today || e.co || '', x = e.ev?.[0] || e.a?.ev?.[0]; return `<li><button type="button" data-go="${esc(e.key)}"><span class="mk"><i class="${dotcls(e)}"></i></span><span><b>${esc(e.n)}</b>${m ? `<small style="white-space:normal">${esc(m)}${e.co && e.sign ? '，' + esc(e.co) : ''}</small>` : ''}${x ? `<span>${esc(x[0])}</span>` : ''}</span></button></li>`; }).join('')}</ul>`; };
 const dotted = r => r.legs.some(L => L.some(p => p.t === 'u'));
 function cardStop(r, t) {
   const p = t.p, Ex = r.g === 'E', doubt = p && /不確定|不知道/.test(p.today), where = !p || p.sea ? (p?.sg ? `<div class="now">現在叫<span class="sign">${esc(p.sg)}</span></div>` : '') : doubt ? `<div class="now">${esc(p.today)}</div>` : p.same || p.sign ? `<div class="now">現在<span class="sign">${esc(p.same ? p.n : p.today || p.sign)}</span>${esc(p.co)}</div>` : p.co || p.today ? `<div class="now">現在<span class="sign">${esc(p.co || p.today)}</span>${p.co ? esc(p.today) : ''}</div>` : '';
   const note = t.note || (p && !t.own && p.c < 2 && !doubt ? '位置不確定，這裡標的只是其中一種說法。' : '');
-  return `<div class="ttl"><h2>${esc(t.n)}</h2><span class="ex">${Ex ? '出埃及' : r.n}，第 ${t.no} 站</span></div>${where}<ul class="ev" style="--ochre:${r.col}"><li>${t.tx ? esc(t.tx) + ' ' : ''}${t.v.split('；').map(rlink).join(' ')}</li></ul>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="pg">${p ? `<button type="button" class="chip" data-go="${esc(p.key)}">看${esc(p.n)}</button>` : ''}<button type="button" class="chip" data-go="r=${Ex ? 'E' : r.k}">看整條路線</button></div><details><summary>全部 ${Ex ? LASTNO : r.stops.length} 站</summary>${Ex ? wholeList() : stopList(r)}</details>`;
+  return `<div class="ttl"><h2>${esc(t.n)}</h2><span class="ex">${Ex ? '出埃及' : r.n}，第 ${t.no} 站</span></div>${where}<ul class="ev" style="--mark:${r.col}"><li>${t.tx ? esc(t.tx) + ' ' : ''}${t.v.split('；').map(rlink).join(' ')}</li></ul>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="pg">${p ? `<button type="button" class="chip" data-go="${esc(p.key)}">看${esc(p.n)}</button>` : ''}<button type="button" class="chip" data-go="r=${Ex ? 'E' : r.k}">看整條路線</button></div><details><summary>全部 ${Ex ? LASTNO : r.stops.length} 站</summary>${Ex ? wholeList() : stopList(r)}</details>`;
 }
 function cardExodus(s) {
   const r = routeOf(s.k), b = (k, n, c) => `<button type="button" data-part="${k}" aria-pressed="${s.k === k}" style="--c:${c}">${n}</button>`;
-  const top = `<div class="parts" role="group" aria-label="看整條路，或只看一段">${b('E', '整條路', '#17363f')}${ofGroup('E').map(r => b(r.k, r.n, r.col)).join('')}</div>`;
+  const top = `<div class="parts" role="group" aria-label="看整條路，或只看一段">${b('E', '整條路', '#1c5563')}${ofGroup('E').map(r => b(r.k, r.n, r.col)).join('')}</div>`;
   if (r) return `${top}<div class="ttl big"><h2>${r.n}</h2><span class="ex">${esc(r.ref)}</span></div><p class="note">${esc(r.about)}。${dotted(r) ? '點點的線，是不知道走哪裡的路。' : '線只是大概的路。'}</p>${stopList(r)}`;
   return `${top}<div class="ttl big"><h2>出埃及的路線</h2><span class="ex">出 12–書 5</span></div><p class="note">以色列人離開埃及，在曠野四十年，才過約旦河進迦南。過紅海的地方、西奈山在哪裡，學者有好幾種說法；這裡畫的是比較多人接受的走法。點點的線，是不知道走哪裡的路。</p>${wholeList()}<details><summary>民數記 33 章記的 42 個地方</summary><p class="note" style="margin-top:0">從蘭塞到摩押平原，一站一站都有名字。淺色的，位置不確定，或是根本不知道在哪裡。</p><div class="camps">${camps.map((c, i) => `<button type="button" class="chip${c.p.c < 2 ? ' dim' : ''}" data-go="${esc(c.p.key)}"><small>${i + 1}</small>${esc(c.n)}</button>`).join('')}</div></details>`;
 }
@@ -514,8 +514,8 @@ function setMode(m) {
 let baseMode = 'all';
 function mark2(e) { // the outline of the chosen land, river or lake
   let g = []; const s = map.getSource('sel'); if (!s) return;
-  const of = e => { const a = e.t === 'c' ? shape(e.poly) : e.t === 'a' ? shape(e.poly) : e.t === 'p' && ['r', 'v'].includes(e.k) ? shape(regionOf(e)) : null; if (a) return [feat(a)]; if (e.wkey && RIVER[e.wkey]) return base.rivers.filter(r => RIVER[e.wkey].includes(r[0])).map(r => feat({ type: 'MultiLineString', coordinates: r[2].map(l => line(l)) })); if (e.wkey && LAKE[e.wkey]) { const l = base.lakes.find(l => l[0] === LAKE[e.wkey]); return [feat({ type: 'MultiPolygon', coordinates: l[1].map(q => q.map(r => line(r, true))) })]; } return []; };
-  if (Array.isArray(e)) g = e.flatMap(x => x.t === 'c' ? [] : of(x)); else if (e) g = of(e); s.setData(fc(g));
+  const of = e => { const a = e.t === 'c' ? shape(e.poly) : e.t === 'a' ? shape(e.poly) : e.t === 'p' && ['r', 'v'].includes(e.k) ? shape(regionOf(e)) : null; if (a) { const A = a.coordinates.map(p => { let v = 0; const r = p[0]; for (let i = 1; i < r.length; i++) v += r[i - 1][0] * r[i][1] - r[i][0] * r[i - 1][1]; return Math.abs(v); }), m = Math.max(...A) * .012, cut = f => ({ type: 'MultiPolygon', coordinates: a.coordinates.filter((_, i) => f(A[i])) }); return [feat(cut(v => v >= m)), feat(cut(v => v < m), { small: 1 })].filter(f => f.geometry.coordinates.length); } if (e.wkey && RIVER[e.wkey]) return base.rivers.filter(r => RIVER[e.wkey].includes(r[0])).map(r => feat({ type: 'MultiLineString', coordinates: r[2].map(l => line(l)) })); if (e.wkey && LAKE[e.wkey]) { const l = base.lakes.find(l => l[0] === LAKE[e.wkey]); return [feat({ type: 'MultiPolygon', coordinates: l[1].map(q => q.map(r => line(r, true))) })]; } return []; };
+  if (Array.isArray(e)) g = e.flatMap(x => x.t === 'c' ? [] : of(x)).map(f => (f.properties = { ...f.properties, many: 1 }, f)); else if (e) g = of(e); s.setData(fc(g));
 }
 const gKeys = new Map(Object.keys(base.g).map(k => [k.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/-$/, ''), 'g:' + k])), regionOf = e => gKeys.get(e.id) || '';
 function drawWays() {
@@ -526,7 +526,7 @@ function bounds(ref, lim = .03) {
 }
 /** stay as close as now when the place is already in the picture */
 const nearer = (e, z) => { const p = map.project([e.lo, e.la]), c = map.getZoom(); return p.x > 0 && p.x < VW && p.y > 0 && p.y < VH && c > z ? Math.min(c, 11.6) : z; };
-const inset = () => { const t = $('#top').offsetHeight; return wide.matches ? { top: 24, bottom: 24, left: 400 + 24, right: 76 } : { top: t + 14, bottom: (sheet.hidden ? 0 : sheet.offsetHeight) + 14, left: 16, right: 16 }; };
+const inset = () => { const t = topEnd(); return wide.matches ? { top: 24, bottom: 24, left: 402 + 22, right: 76 } : { top: t + 14, bottom: (sheet.hidden ? 0 : sheet.offsetHeight) + 14, left: 16, right: 16 }; };
 function fit(b, maxZoom = 9, more = 22) { const p = inset(), h = VH - p.top - p.bottom, w = VW - p.left - p.right, m = Math.min(more, h / 6, w / 6); map.fitBounds(b, { padding: { top: p.top + m, bottom: p.bottom + m, left: p.left + m, right: p.right + m }, maxZoom, duration: calm.matches ? 0 : 1100 }); }
 function fly(lo, la, z) { const p = inset(); map.flyTo({ center: [lo, la], zoom: z, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration: calm.matches ? 0 : 1300 }); }
 /** leave one or two far places outside the picture when that makes the rest much easier to read */
@@ -568,7 +568,7 @@ function show(s, back) {
   arrange();
 }
 /* the card slides on a phone: pull the top edge */
-function snapTo(k) { snap = k; const h = innerHeight - $('#top').offsetHeight; sheet.style.setProperty('--sh', (k === 'full' ? h - 8 : Math.max(200, Math.round(innerHeight * .44))) + 'px'); }
+function snapTo(k) { snap = k; const h = innerHeight - topEnd(); sheet.style.setProperty('--sh', (k === 'full' ? h - 8 : Math.max(200, Math.round(innerHeight * .44))) + 'px'); }
 {
   const g = sheet.querySelector('.grip'); let y0 = 0, h0 = 0, t0 = 0, on = false;
   g.addEventListener('pointerdown', e => { on = true; y0 = e.clientY; h0 = sheet.offsetHeight; t0 = e.timeStamp; g.setPointerCapture(e.pointerId); sheet.classList.add('drag'); });
@@ -576,7 +576,7 @@ function snapTo(k) { snap = k; const h = innerHeight - $('#top').offsetHeight; s
   const end = e => { if (!on) return; on = false; sheet.classList.remove('drag'); sheet.style.height = ''; const d = e.clientY - y0, v = d / Math.max(1, e.timeStamp - t0); if (Math.abs(d) < 6) snapTo(snap === 'full' ? 'half' : 'full'); else if (d < -40 || v < -.4) snapTo('full'); else if (d > 110 || v > .7) { if (snap === 'full' && d < 320) snapTo('half'); else return leave(); } else snapTo(snap); measure(); setTimeout(measure, 260); };
   g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
 }
-function measure() { const t = $('#top').offsetHeight, r = document.documentElement.style; r.setProperty('--hh', t + 'px'); r.setProperty('--sv', (wide.matches || sheet.hidden ? 0 : Math.min(sheet.offsetHeight, innerHeight * .5)) + 'px'); const vv = window.visualViewport; r.setProperty('--sugh', Math.max(180, (vv ? vv.height : innerHeight) - t - 6) + 'px'); }
+function measure() { const t = topEnd(), r = document.documentElement.style; r.setProperty('--hh', t + 'px'); r.setProperty('--sv', (wide.matches || sheet.hidden ? 0 : Math.min(sheet.offsetHeight, innerHeight * .5)) + 'px'); const vv = window.visualViewport; r.setProperty('--sugh', Math.max(170, (vv ? vv.height : innerHeight) - t - 20) + 'px'); }
 function leave() { const n = level; depth = 0; now = null; try { if (bare && n > 0) { level = 0; mute = true; history.go(-n); } else history.replaceState({ d: 0, l: n }, '', location.pathname); } catch { mute = false; } show(null); }
 let tt = 0; function toast(m, ms = 2600) { const t = $('#toast'); clearTimeout(tt); if (!m) { t.hidden = true; return; } t.textContent = m; t.hidden = false; tt = setTimeout(() => t.hidden = true, ms); }
 
@@ -638,7 +638,7 @@ for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('c
 });
 $('#zin').addEventListener('click', () => map.zoomIn({ duration: 250 })); $('#zout').addEventListener('click', () => map.zoomOut({ duration: 250 })); $('#home').addEventListener('click', () => { const p = inset(); map.fitBounds(HOME, { padding: p, duration: calm.matches ? 0 : 900 }); });
 const about = $('#about');
-$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">路</i></span><span>上面的<b>出埃及</b>和<b>保羅的路線</b>：一站一站看他們走過哪裡。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="v">字</i></span><span>黑色和咖啡色的大字：聖經裡的名字</span></li><li><span class="mk"><i class="s"></i></span><span>藍色路牌：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i class="n"></i></span><span>紅點在新約出現，<span style="color:var(--green);font-weight:700">綠點</span>在舊約，一半一半是兩邊都有</span></li><li><span class="mk"><i style="border:0;box-shadow:none;border-radius:0;background:none;height:0;width:26px;border-top:3px dashed var(--sign)"></i></span><span>藍色虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、出埃及和保羅走的線，都只是大概的範圍。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。有 ${places.length} 個地點，只有少數地名沒有收進來。點章節會打開 bible.com 的和合本修訂版，要有網路。</p><h3>資料來源</h3><p class="src">地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。地圖程式：MapLibre GL JS。</p>`;
+$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">路</i></span><span>上面的<b>出埃及</b>和<b>保羅的路線</b>：一站一站看他們走過哪裡。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span>黑色的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed #9db0c4"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、出埃及和保羅走的線，都只是大概的範圍。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。有 ${places.length} 個地點，只有少數地名沒有收進來。點章節會打開 bible.com 的和合本修訂版，要有網路。</p><h3>資料來源</h3><p class="src">地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。地圖程式：MapLibre GL JS。</p>`;
 $('#help').addEventListener('click', () => { hideSug(); about.showModal(); }); $('#abx').addEventListener('click', () => about.close()); about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
 /* ------------------------------------------------------------------ start */
@@ -650,7 +650,7 @@ map.on('click', e => {
 if (matchMedia('(hover:hover)').matches) map.on('mousemove', e => map.getContainer().classList.toggle('point', !!under(e.point)));
 map.on('render', draw); map.on('move', later); map.on('moveend', () => { clearTimeout(timer); timer = 0; arrange(); });
 map.on('resize', () => { size(); measure(); arrange(); });
-const ready = Promise.race([Promise.all([document.fonts.load('900 16px "BM Serif"', '聖經地圖')]), new Promise(r => setTimeout(r, 2500))]);
+const ready = Promise.race([Promise.all([document.fonts.load('700 16px "BM Serif"', '聖經地圖'), document.fonts.load('500 16px "BM Serif"', '希臘')]), new Promise(r => setTimeout(r, 2500))]);
 map.on('load', async () => {
   await ready; map.getCanvasContainer().after(over); size(); lens(); measure(); arrange(); const s = location.search.includes('q=') ? ask(new URLSearchParams(location.search).get('q')) : parse(location.hash); if (s) show(s); clearTimeout(slow); $('#load').classList.add('off'); setTimeout(() => $('#load')?.remove(), 300); mountains(); window.__ready = true;
 });
