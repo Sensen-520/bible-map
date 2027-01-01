@@ -130,9 +130,24 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .pg{display:flex;gap:8px;margin-top:14px}
 .pg .chip{flex:1;justify-content:center}
 .sub a{margin-left:4px;text-decoration:none}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:7px;margin-top:12px}
-.grid button{height:42px;border-radius:9px;background:var(--soft);font-weight:500;font-size:15px}
-.grid button:disabled{color:#b3ab9b;background:none;cursor:default}
+/* a book: its name and its chapters stay in sight */
+.bkh{position:sticky;top:0;z-index:1;background:var(--bg);margin:0 -20px;padding:0 20px;box-shadow:0 1px 0 var(--line)}
+.bkh .ttl{position:static;min-height:40px;padding-bottom:5px}
+.chs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:1px 20px 10px;position:relative}
+.chs::-webkit-scrollbar{display:none}
+.chs button{flex:none;min-width:38px;height:38px;padding:0 9px;border-radius:9px;background:var(--soft);font-weight:500;font-size:15px;font-variant-numeric:tabular-nums}
+.chs button[data-ch="0"]{padding:0 13px;position:sticky;left:0;z-index:1;box-shadow:0 0 0 6px var(--bg)} /* always one tap away */
+.chs button[data-ch="0"]::before{content:"";position:absolute;z-index:-1;left:-20px;top:-6px;bottom:-6px;width:20px;background:var(--bg)}
+.chs .no{background:none;color:#a39b8c}
+.chs button[aria-pressed=true]{background:var(--teal);color:#fff;font-weight:600}
+.bkh+.sub{margin-top:10px}
+.sub+.sub{margin-top:1px}
+.key{display:inline-block;margin-right:14px}
+.key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--red)}
+.key i.o{background:none;box-shadow:inset 0 0 0 2px var(--red)}
+.stops small.q{color:var(--sub)}
+.chip:disabled{background:none;color:#a39b8c;cursor:default}
+.stops.bk{margin-top:4px}
 
 /* journeys */
 .ttl.big{margin-top:10px;padding-left:0;min-height:0}
@@ -207,9 +222,10 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
   .grip{display:none}
   #body{margin-top:14px}
   #shut,#back{top:14px}
+  .chs{flex-wrap:wrap;max-height:186px;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#d5cfc2 transparent} /* with a mouse a long row is hard to push sideways */
   #ctl{right:16px;bottom:20px}
   .row:hover,.stops button:hover,#ctl button:hover{background:var(--soft)}
-  .chip:hover:not(:disabled),.grid button:hover:not(:disabled),.parts button[aria-pressed=false]:hover,.rts button[aria-pressed=false]:hover{background:var(--soft-2)}
+  .chip:hover:not(:disabled),.chs button[aria-pressed=false]:hover,.parts button[aria-pressed=false]:hover,.rts button[aria-pressed=false]:hover{background:var(--soft-2)}
   #foot .chip[data-step="1"]:hover:not(:disabled){background:#164652}
   #toast{left:408px}
 }
