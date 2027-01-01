@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = 'd64df8db';
+const V = '0668c83a';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -843,6 +843,7 @@ function show(s, back) {
     if (g !== 'P') { if (!r || (s.i != null && !onRoutes.has(r.k))) { if (onRoutes.size || g === 'J' || !r) onRoutes.clear(); else ofGroup(g).forEach(r => onRoutes.add(r.k)); /* a stop of the Exodus reached from elsewhere: with the whole way round it */ } (r ? [r.k] : s.none ? [] : ofGroup(g).map(r => r.k)).forEach(k => onRoutes.add(k)); } else if (r) onRoutes.add(r.k);
     setMode(m); solo = true; if (r && s.i != null) cur = { r, i: s.i }; open(cardRoutes(s), s); mark2(null); drawWays(); document.title = (g === 'E' ? '出埃及的路線' : g === 'J' ? '耶穌走過的地方' : r ? r.n : '保羅的路線') + '，聖經地圖';
     if (s.i == null) { const on = routes.filter(r => onRoutes.has(r.k)); if (on.length) showWay(s, on, g === 'J' ? () => seeJesus(r) : () => fitList(on.flatMap(r => r.stops), g === 'E' ? 7.4 : 7, .12)); }
+    else if (s.here) again = null; // tapped on the map itself: it is in sight already
     else if (g === 'J') { const t = r.stops[s.i]; if (s.move || !plain(s.i ? r.stops[s.i - 1] : null, t, r.k === 'j6' ? 13 : 8)) seeJesus(r, s.i); else again = null; }
     else {
       // the stop before and this one; near ones from closer by
@@ -987,11 +988,11 @@ $('#help').addEventListener('click', () => { hideSug(); about.showModal(); }); $
 
 /* ------------------------------------------------------------------ start */
 map.on('click', e => {
-  const h = under(e.point); if (h?.stop) { const [r, i] = h.stop.first, k = now?.k && onRoutes.has(now.k) ? now.k : r.k, rr_ = routes.find(x => x.k === k), at = rr_.stops.filter(s => s.lo === h.stop.lo && s.la === h.stop.la), t = at[(at.findIndex(s => now?.k === k && s.i === now.i) + 1) % at.length]; /* again on the same number: the next thing that happened here */ return go({ t: 'r', k: t ? k : r.k, i: t ? t.i : i }, now?.i == null); }
+  const h = under(e.point); if (h?.stop) { const [r, i] = h.stop.first, k = now?.k && onRoutes.has(now.k) ? now.k : r.k, rr_ = routes.find(x => x.k === k), at = rr_.stops.filter(s => s.lo === h.stop.lo && s.la === h.stop.la), t = at[(at.findIndex(s => now?.k === k && s.i === now.i) + 1) % at.length]; /* again on the same number: the next thing that happened here */ return go({ t: 'r', k: t ? k : r.k, i: t ? t.i : i, here: 1 }, now?.i == null); }
   // the length on the line: shown by a tap on the line, put away by one more, and then it stays away until a line is tapped again
   const w = cur && wayTo(cur.r, cur.i), here = q => !!w && w.r === q.r && w.i === q.i;
   if (h?.tag || (h?.legs && lengths && solo && h.legs.some(here))) { lengths = solo = false; drawWays(); return arrange(); }
-  if (h?.legs) { const q = h.legs.find(q => !here(q)) || h.legs[0]; lengths = solo = true; if (here(q)) { drawWays(); return arrange(); } return go({ t: 'r', k: q.r.k, i: q.i }, now?.i == null); }
+  if (h?.legs) { const q = h.legs.find(q => !here(q)) || h.legs[0]; lengths = solo = true; if (here(q)) { drawWays(); return arrange(); } return go({ t: 'r', k: q.r.k, i: q.i, here: 1 }, now?.i == null); }
   // a place that belongs to the person on the card: its line in the card is marked; on the same place again: the next line about it
   if (h?.e && now?.t === 'm') { const l = now.p.rows.filter(r => r.e?.lo != null && (r.at ? r.at === h.e : r.e === h.e || r.e.a === h.e || r.e === h.e.c)); if (l.length) return go({ t: 'm', p: now.p, i: l[(l.findIndex(r => r.j === now.i) + 1) % l.length].j }, false); }
   if (h?.e) { const e2 = h.e.c?.t === 'c' ? h.e.c : h.e; remember(e2.key); return go({ t: 'e', e: e2 }); }
