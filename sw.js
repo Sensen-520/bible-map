@@ -1,5 +1,5 @@
 /* keeps the whole map on the phone; only ever touches its own store (this address is shared with other small sites) */
-const V = '8ddc78f4', NAME = 'bible-map-' + V;
+const V = 'e1fed402', NAME = 'bible-map-' + V;
 const FILES = ['./', `app.css?v=${V}`, `app.js?v=${V}`, 'vendor/maplibre-gl.mjs', 'vendor/maplibre-gl-worker.mjs', `data/base.json?v=${V}`, `data/db.json?v=${V}`, `data/py.json?v=${V}`, `data/relief.webp?v=${V}`, `data/relief.json?v=${V}`, 'fonts/serif-b.woff2', 'fonts/serif-m.woff2', 'icons/favicon.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(NAME);

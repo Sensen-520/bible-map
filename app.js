@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '8ddc78f4';
+const V = 'e1fed402';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -517,9 +517,11 @@ function cardVerses(s) {
 }
 /** 1, 2, 3, 5 -> 1–3、5 */
 const runs = l => { const o = []; for (const c of l) { const r = o[o.length - 1]; if (r && r[1] === c - 1) r[1] = c; else o.push([c, c]); } return o.map(([a, b]) => a === b ? a : b === a + 1 ? `${a}、${b}` : `${a}–${b}`).join('、'); };
+/** names that stand in a book but are not meant as a place on the map */
+const ASIDE = { 59: '5:13 的「巴比倫」，多半認為是指羅馬，所以沒有標。', 65: '「巴比倫大城」多半認為是比喻，所以沒有標。' };
 function cardBook(b) {
   const B = books[b], l = inBook(b), u = unit(b), row = x => `<li><button type="button" data-go="${esc(x.e.key)}"><span class="mk"><i class="${dotcls(x.e)}"></i></span><span><b>${esc(x.e.n)}</b><small${unsure(x.e) || x.e.c === 0 ? ' class="q"' : ''}>${x.e.t === 'p' && x.e.c === 0 ? '地點不知道' : unsure(x.e) ? '位置不確定' : esc(signOf(x.e))}</small><span>第 ${runs(x.ch)}\u00a0${u}</span></span></button></li>`, N = 12;
-  return `${headBook(b, B.full, `${B.ch} ${u}`, 0)}<p class="sub">${l.length ? `整卷提到 ${l.length} 個地方　${l.length > 4 ? key_('d', '越大，提到越多次') : ''}` : '這卷書沒有提到地圖上的地名'}</p>${l.length ? `<ul class="stops bk">${l.slice(0, N).map(row).join('')}</ul>${l.length > N ? `<div class="pg"><button type="button" class="more" data-more>還有 ${l.length - N} 個</button></div><ul class="stops bk" hidden>${l.slice(N).map(row).join('')}</ul>` : ''}` : ''}`;
+  return `${headBook(b, B.full, `${B.ch} ${u}`, 0)}<p class="sub">${l.length ? `整卷提到 ${l.length} 個地方　${l.length > 4 ? key_('d', '越大，提到越多次') : ''}` : '這卷書沒有提到地圖上的地名'}</p>${l.length ? `<ul class="stops bk">${l.slice(0, N).map(row).join('')}</ul>${l.length > N ? `<div class="pg"><button type="button" class="more" data-more>還有 ${l.length - N} 個</button></div><ul class="stops bk" hidden>${l.slice(N).map(row).join('')}</ul>` : ''}` : ''}${ASIDE[b] ? `<p class="note">${ASIDE[b]}</p>` : ''}`;
 }
 /** the books to choose from */
 const cardList = k => `<div class="ttl"><h2>${HALF[k]}</h2><span class="ex">${k === 'O' ? 39 : 27} 卷</span></div><p class="sub">選一卷書，看它提到哪些地方</p>${KINDS[k].map(([n, x, y]) => `<div class="sec"><h3>${n}</h3><div class="chips">${books.slice(x, y + 1).map(B => `<button type="button" class="chip" data-go="b=${B.ab}" ${inBook(B.i).length ? '' : 'disabled'}>${B.full}</button>`).join('')}</div></div>`).join('')}<p class="note">${k === 'N' ? '灰色的沒有提到地名。地圖的顏色是羅馬的省；放大以色列，看得到加利利、撒瑪利亞、猶太。' : '地圖的顏色是舊約時候的國；放大以色列，看得到各支派的地。'}</p>`;
@@ -640,7 +642,7 @@ function heart(l) {
 function open(html, s) {
   const r0 = body.querySelector('.chs'), at0 = r0 && r0.dataset.b === String(s?.b) ? [r0.scrollLeft, r0.scrollTop] : null; sheet.classList.add('drag'); body.innerHTML = html; body.scrollTop = 0; sheet.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.remove('drag'))); const bk = depth > 0 && !(s?.t === 'r' && s.i == null); $('#back').hidden = !bk; sheet.classList.toggle('hasback', bk); foot.hidden = true;
   if (s?.t === 'r' && s.i != null) { const r = routeOf(s.k), no = r.stops[s.i].sn, n = r.g === 'E' ? LASTNO : r.stops.length, nx = no === n && nextPart(r.k); foot.hidden = false; foot.innerHTML = `<button type="button" class="chip" data-step="-1" ${no > 1 ? '' : 'disabled'}>‹ 上一站</button><output>${no}／${n}</output><button type="button" class="chip" data-step="1" ${nx ? `data-pt="${nx}"` : no < n ? '' : 'disabled'}>${nx ? '下一段' : '下一站'} ›</button>`; }
-  const r1 = body.querySelector('.chs'); if (r1) { r1.dataset.b = s.b; if (at0) [r1.scrollLeft, r1.scrollTop] = at0; const o = r1.querySelector('[aria-pressed=true]'); if (o) { const x = o.offsetLeft - r1.offsetLeft, y = o.offsetTop - r1.offsetTop; if (x < r1.scrollLeft + 50 || x + o.offsetWidth > r1.scrollLeft + r1.clientWidth - 50) r1.scrollLeft = x - (r1.clientWidth - o.offsetWidth) / 2; if (y < r1.scrollTop || y + o.offsetHeight > r1.scrollTop + r1.clientHeight) r1.scrollTop = y - (r1.clientHeight - o.offsetHeight) / 2; } }
+  const r1 = body.querySelector('.chs'); if (r1) { r1.dataset.b = s.b; if (at0) [r1.scrollLeft, r1.scrollTop] = at0; const o = r1.querySelector('[aria-pressed=true]'); if (o) { const x = o.offsetLeft - r1.offsetLeft, y = o.offsetTop - r1.offsetTop; if (x < r1.scrollLeft + 50 || x + o.offsetWidth > r1.scrollLeft + r1.clientWidth - 50) r1.scrollLeft = x - (r1.clientWidth - o.offsetWidth) / 2; if (y < r1.scrollTop || y + o.offsetHeight > r1.scrollTop + r1.clientHeight) r1.scrollTop = Math.round((y - (r1.clientHeight - o.offsetHeight) / 2) / 44) * 44; /* whole rows */ } }
   snapTo(snap === 'full' ? 'half' : snap, snap === 'free' ? tall : 0); measure();
 }
 function show(s, back) {
