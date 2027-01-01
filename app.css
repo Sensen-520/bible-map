@@ -13,7 +13,7 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--sea)}
 body{position:fixed;inset:0;color:var(--ink);font:16px/1.6 var(--sans);-webkit-text-size-adjust:100%}
 button,input{font:inherit;color:inherit}
-button{cursor:pointer;background:none;border:0;padding:0}
+button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}
 ul,ol{list-style:none}
 a{color:var(--sign)}

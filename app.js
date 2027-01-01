@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = 'ae45203a';
+const V = '2d8f6509';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#15161c', SIGN = '#1b4aa6', HALO = '#fbf4e2', SEA = '#9fd0d3', LAND = '#ece3cb', RED = '#a92a1c', GREEN = '#2c6b41', BROWN = '#5a2a12', WATER = '#1d5f72';
@@ -356,7 +356,7 @@ function lookup(q, max = 14) {
     } else if (!zh && k.length > 3 && !x.s) { const a = k, b = x.k; if (Math.abs(a.length - b.length) < 3) { let p = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j - 1] + (a[i - 1] !== b[j - 1]), p[j] + 1, c[j - 1] + 1); p = c; } if (p[b.length] <= (a.length > 6 ? 2 : 1)) s = 60 - p[b.length] * 8; } }
     if (!s) continue; s += fame(x.e) - [0, 1.5, 1, 2.5, 9, 1.5][x.w]; const o = best.get(x.e.key); if (!o || s > o.s) best.set(x.e.key, { e: x.e, s, how, via: x.w ? x.raw : '', w: x.w });
   }
-  const l = [...best.values()].sort((a, b) => b.s - a.s); return l.filter(r => r.s > 40 && r.s > l[0].s - 52 && !(l[0].s >= 98 && r.how === '音')).slice(0, max);
+  const l = [...best.values()].sort((a, b) => b.s - a.s); return l.filter(r => r.s > 40 && r.s > l[0].s - 52 && !(l[0].s >= 98 && r.how && (r.how === '音' || !l[0].w))).slice(0, max);
 }
 // books of the Bible in every way people write them
 const bookKeys = []; {
@@ -421,7 +421,7 @@ function cardArea(e) {
 }
 function cardLand(c) {
   const a = c.a, own = a && flat(a.n) !== flat(c.n), reg = (c.reg || '').split(/[、；]/).filter(Boolean).filter(n => !(a && (n === a.n || n === c.n))), l = insList(c, c.ins), seen = new Set(c.ev.map(e => e[0])), ev = [...c.ev, ...(a ? a.ev.filter(e => !seen.has(e[0])) : [])];
-  return `<div class="ttl"><span class="sign" style="font-size:25px;padding:3px 14px;border-radius:9px">${esc(c.n)}</span><span class="ex">${['palestine', 'gaza-strip', 'golan'].includes(c.id) ? '現在的地方' : '現在的國家'}</span></div>${own ? `<p class="note" style="font-size:16px">聖經裡寫「${esc(a.n)}」${a.v.filter(v => flat(v) !== flat(c.n)).length ? `，舊版寫「${a.v.filter(v => flat(v) !== flat(c.n)).slice(0, 2).join('」「')}」` : ''}</p>` : ''}${a?.note && !own ? `<p class="note">${esc(a.note)}</p>` : ''}${reg.length ? `<div class="sec"><h3>聖經裡，這裡叫</h3><div class="chips">${reg.map(n => { const r = find1(n) || places.find(p => p.n === n); return r ? chip(r.c || r) : `<span class="chip" style="border-color:var(--line)">${esc(n)}</span>`; }).join('')}</div></div>` : ''}${evs(ev)}${l.length ? `<div class="sec"><h3>這裡的聖經地點</h3>${chipsMore(l, 14)}</div>` : reg.length || ev.length ? '' : '<p class="note">這張地圖上，沒有聖經地點在這個國家。</p>'}${a ? verseList(a.vs, `聖經裡提到${esc(a.n)}`) : ''}`;
+  return `<div class="ttl"><span class="sign" style="font-size:25px;padding:3px 14px;border-radius:9px">${esc(c.n)}</span><span class="ex">${['palestine', 'gaza-strip', 'golan'].includes(c.id) ? '現在的地方' : '現在的國家'}</span></div>${own ? `<p class="note" style="font-size:16px">聖經裡寫「${esc(a.n)}」${a.v.filter(v => flat(v) !== flat(c.n)).length ? `，舊版寫「${a.v.filter(v => flat(v) !== flat(c.n)).slice(0, 2).join('」「')}」` : ''}</p>` : ''}${a?.note && !own ? `<p class="note">${esc(a.note)}</p>` : ''}${reg.length ? `<div class="sec"><h3>聖經裡，這裡叫</h3><div class="chips">${reg.map(n => { const r = find1(n) || places.find(p => p.n === n) || places.find(p => p.v.includes(n)); return r ? chip(r.c || r) : `<span class="chip" style="border-color:var(--line)">${esc(n)}</span>`; }).join('')}</div></div>` : ''}${evs(ev)}${l.length ? `<div class="sec"><h3>這裡的聖經地點</h3>${chipsMore(l, 14)}</div>` : reg.length || ev.length ? '' : '<p class="note">這張地圖上，沒有聖經地點在這個國家。</p>'}${a ? verseList(a.vs, `聖經裡提到${esc(a.n)}`) : ''}`;
 }
 function cardTown(e) { const nb = close(e, 6, 220); return `<div class="ttl"><span class="sign" style="font-size:24px;padding:3px 13px;border-radius:9px">${esc(e.n)}</span><span class="ex">現在的城市，${esc(e.co)}　${esc(e.lat)}</span></div>${nb.length ? `<div class="sec"><h3>附近的聖經地點</h3><div class="chips">${nb.map(([d, p]) => chip(p, kmt(d))).join('')}</div></div>` : ''}`; }
 const cardWater = e => `<div class="ttl"><h2>${esc(e.n)}</h2><span class="ex">現在的名字</span></div><p class="note">畫在地圖上幫你認位置。</p>`;
@@ -449,7 +449,8 @@ function cardRoutes(s) {
 
 /* ------------------------------------------------------------------ moving between cards */
 const sheet = $('#sheet'), body = $('#body'), foot = $('#foot'), q = $('#q'), sug = $('#sug');
-let now = null, depth = 0, snap = 'half';
+let now = null, depth = 0, level = 0, mute = false, snap = 'half'; // level: how many steps the browser's own back key has to go to reach the empty map
+const bare = !location.hash && !location.search.includes('q='); try { history.replaceState({ d: 0, l: 0 }, ''); } catch { }
 const keyOf = s => !s ? '' : s.t === 'e' ? s.e.key : s.t === 'v' ? `v=${books[s.b].ab}${s.c}${s.v1 ? ':' + s.v1 + (s.v2 > s.v1 ? '-' + s.v2 : '') : ''}` : s.t === 'b' ? `b=${books[s.b].ab}` : s.t === 'r' ? `r=${s.k || 0}${s.i != null ? '.' + (s.i + 1) : ''}` : s.t === 's' ? `q=${s.txt.slice(0, 400)}` : s.t === 'at' ? `at=${s.lo.toFixed(3)},${s.la.toFixed(3)}` : '';
 function parse(h) {
   h = decodeURIComponent(h.replace(/^#/, '')); if (!h) return null; if (E.has(h)) return { t: 'e', e: E.get(h) }; const i = h.indexOf('='), k = h.slice(0, i), v = h.slice(i + 1);
@@ -473,10 +474,10 @@ function ask(txt) {
   const [tp] = topics(txt); if (tp) return tp.s; const [a] = lookup(txt); if (a) return { t: 'e', e: a.e }; return l.length ? { t: 'e', e: l[0] } : null;
 }
 function go(s, push = true) {
-  const k = '#' + encodeURI(keyOf(s)); if (push && now) depth++; try { history[push && (now || location.hash) ? 'pushState' : 'replaceState']({ d: depth }, '', k === '#' ? location.pathname : k); } catch { }
+  const k = '#' + encodeURI(keyOf(s)); if (push) { if (now) depth++; level++; } try { history[push ? 'pushState' : 'replaceState']({ d: depth, l: level }, '', k === '#' ? location.pathname : k); } catch { }
   show(s);
 }
-addEventListener('popstate', e => { depth = e.state?.d || 0; show(parse(location.hash), true); });
+addEventListener('popstate', e => { if (mute) { mute = false; return; } depth = e.state?.d || 0; level = e.state?.l || 0; show(parse(location.hash), true); });
 function setMode(m) {
   mode = m; for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', b.dataset.m === m);
   const t = m === 'R' ? 'N' : m; if (map.getLayer('tint-all')) { for (const k of ['all', 'N', 'O']) map.setLayoutProperty('tint-' + k, 'visibility', k === t ? 'visible' : 'none'); for (const k of ['N', 'O']) map.setLayoutProperty('tint2-' + k, 'visibility', k === t ? 'visible' : 'none'); }
@@ -541,7 +542,7 @@ function snapTo(k) { snap = k; const h = innerHeight - $('#top').offsetHeight; s
   g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
 }
 function measure() { const t = $('#top').offsetHeight, r = document.documentElement.style; r.setProperty('--hh', t + 'px'); r.setProperty('--sv', (wide.matches || sheet.hidden ? 0 : Math.min(sheet.offsetHeight, innerHeight * .5)) + 'px'); const vv = window.visualViewport; r.setProperty('--sugh', Math.max(180, (vv ? vv.height : innerHeight) - t - 6) + 'px'); }
-function leave() { depth = 0; now = null; try { history.pushState({ d: 0 }, '', location.pathname + location.search); } catch { } show(null); }
+function leave() { const n = level; depth = 0; now = null; try { if (bare && n > 0) { level = 0; mute = true; history.go(-n); } else history.replaceState({ d: 0, l: n }, '', location.pathname); } catch { mute = false; } show(null); }
 let tt = 0; function toast(m, ms = 2600) { const t = $('#toast'); clearTimeout(tt); if (!m) { t.hidden = true; return; } t.textContent = m; t.hidden = false; tt = setTimeout(() => t.hidden = true, ms); }
 
 /* ------------------------------------------------------------------ search box */
@@ -564,7 +565,7 @@ function suggest() {
     if (!r) rowsNow.push(...topics(v));
     if (!r || !r.c) {
       const hits = f.length > 14 && l.length ? l.slice(0, 10).map(e => ({ e, s: { t: 'e', e } })) : lookup(v).map(x => ({ ...x, sc: x.s, s: { t: 'e', e: x.e } }));
-      const bks = r || f.length < 2 || !han(f) ? [] : books.filter(b => flat(b.full).startsWith(f)).slice(0, 6).map(b => ({ mk: 'v', ic: '經', n: b.full, d: `選一${b.i === 18 ? '篇' : '章'}，看那裡提到的地方`, s: { t: 'b', b: b.i } })), cutAt = hits.findIndex(h => !(h.sc >= 90)), at = cutAt < 0 ? hits.length : cutAt;
+      const bks = r || !han(f) || (f.length < 2 && hits.length > 4) ? [] : books.filter(b => flat(b.full).startsWith(f)).slice(0, 6).map(b => ({ mk: 'v', ic: '經', n: b.full, d: `選一${b.i === 18 ? '篇' : '章'}，看那裡提到的地方`, s: { t: 'b', b: b.i } })), cutAt = hits.findIndex(h => !(h.sc >= 90)), at = cutAt < 0 ? hits.length : cutAt;
       rowsNow.push(...hits.slice(0, at), ...bks, ...hits.slice(at));
     }
     h = rowsNow.length ? rowsNow.map(rowHtml).join('') : `<div class="none"><b>沒有找到「${esc(v.slice(0, 20))}」</b>這張地圖畫的是聖經提到的地方，和附近現在的國家、城市。換一個寫法試試看，或打章節，例如 徒 16。</div>`;
