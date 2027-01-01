@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '62463a5f';
+const V = '1a331c83';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -37,7 +37,7 @@ const areas = db.a.map(r => put({ key: 'a=' + r[0], t: 'a', id: r[0], n: r[1], v
 const lands = db.c.map(r => put({ key: 'c=' + r[0], t: 'c', id: r[0], n: r[1], v: [], col: r[2], reg: r[3], ev: r[4], lo: r[5], la: r[6], sz: r[7], z0: r[8], poly: r[9] ? 'countries:' + r[9] : '', ins: r[10], vs: [] }));
 const towns = db.t.filter(t => !places.some(p => p.lo != null && p.n === t[0] && dist(p.lo, p.la, t[3], t[4]) < 15)).map(r => put({ key: 't=' + r[1].toLowerCase().replace(/[^a-z]+/g, '-'), t: 't', id: r[1].toLowerCase().replace(/[^a-z]+/g, '-'), n: r[0], v: [], lat: r[1], sz: r[2], lo: r[3], la: r[4], co: r[5] }));
 const waters = db.w.map(r => { const p = r[3] && E.get('p=' + r[3]); return p ? Object.assign(p, { wkey: r[0], sea: r[4], sg: r[2] }) : put({ key: 'w=' + r[0], t: 'w', id: r[0], n: r[1], v: [], sg: r[2], sea: r[4], lo: r[4][0][0], la: r[4][0][1], vs: [] }); });
-const routes = db.r.map(([k, n, ref, col, about, stops, legs, g = 'P', off = 0]) => ({ k, n, ref, col, about, g, off, stops: stops.map(([id, nm, v, tx, lo, la, note = '', h = ''], i) => { const p = id && E.get(id.includes('=') ? id : 'p=' + id); return { i, no: i + 1 + off, p, n: nm || p.n, v, tx, note, h, own: lo != null, lo: lo ?? p.lo, la: la ?? p.la }; }), legs: legs.map(L => L.map(([t, c]) => ({ t, c: line(c) }))) }));
+const routes = db.r.map(([k, n, ref, col, about, stops, legs, g = 'P', off = 0]) => ({ k, n, ref, col, about, g, off, stops: stops.map(([id, nm, v, tx, lo, la, note = '', h = ''], i) => { const p = id && E.get(id.includes('=') ? id : 'p=' + id); return { i, no: i + 1 + off, sn: i + 1 + (g === 'E' ? off : 0), p, n: nm || p.n, v, tx, note, h, own: lo != null, lo: lo ?? p.lo, la: la ?? p.la }; }), legs: legs.map(L => L.map(([t, c]) => ({ t, c: line(c) }))) }));
 const MAIN = new Map([[12, 9], [5, 8], [15, 7], [18, 7], [1, 6], [29, 5], [26, 4], [19, 3], [14, 1]]); // the stops to name first when there is little room
 const ofGroup = g => routes.filter(r => r.g === g), LAST = Object.fromEntries(['E', 'J'].map(g => [g, Math.max(...ofGroup(g).flatMap(r => r.stops.map(t => t.no)))])), LASTNO = LAST.E;
 /** a stop by its number on a way that has several parts; where two parts meet, the one in the part that is open */
@@ -275,7 +275,7 @@ const named = [], spotOf = s => [MX(s.lo) * K.kx + K.x + (s.dx || 0), MY(s.la) *
 let markCache = null;
 function marks() {
   const key = [...onRoutes].join() + '|' + (cur ? cur.r.k + cur.i : ''); if (markCache?.key === key) return markCache.l;
-  const whole = allJ(), m = new Map(); for (const r of routes) if (onRoutes.has(r.k)) for (const s of r.stops) { if (whole && !(s.p?.t === 'c' || (s.p?.t === 'p' && !s.own && s.p.id !== 'mount-tabor'))) continue; const k = s.lo.toFixed(3) + s.la.toFixed(3); if (!m.has(k)) m.set(k, { lo: s.lo, la: s.la, p: s.p, n: s.n.replace(/的對面$/, ''), no: [], cols: [], w: 0, r: 9.5, ix: s.no, first: [r, s.i] }); const q = m.get(k); if (!q.no.includes(s.no)) q.no.push(s.no); if (r.g === 'E') q.imp = Math.max(q.imp || 0, MAIN.get(s.no) || 0); if (r.g === 'J') q.imp = Math.max(q.imp || 0, IMPJ[s.p?.id] || 0); if (!q.cols.includes(r.col)) q.cols.push(r.col); if (cur && cur.r === r && cur.r.stops[cur.i].lo === s.lo && cur.r.stops[cur.i].la === s.la) { q.now = true; q.n = cur.r.stops[cur.i].n.replace(/的對面$/, ''); } }
+  const whole = allJ(), m = new Map(); for (const r of routes) if (onRoutes.has(r.k)) for (const s of r.stops) { if (whole && !(s.p?.t === 'c' || (s.p?.t === 'p' && !s.own && s.p.id !== 'mount-tabor'))) continue; const k = s.lo.toFixed(3) + s.la.toFixed(3); if (!m.has(k)) m.set(k, { lo: s.lo, la: s.la, p: s.p, n: s.n.replace(/的對面$/, ''), no: [], cols: [], w: 0, r: 9.5, ix: s.no, first: [r, s.i] }); const q = m.get(k); if (!q.no.includes(s.sn)) q.no.push(s.sn); if (r.g === 'E') q.imp = Math.max(q.imp || 0, MAIN.get(s.no) || 0); if (r.g === 'J') q.imp = Math.max(q.imp || 0, IMPJ[s.p?.id] || 0); if (!q.cols.includes(r.col)) q.cols.push(r.col); if (cur && cur.r === r && cur.r.stops[cur.i].lo === s.lo && cur.r.stops[cur.i].la === s.la) { q.now = true; q.n = cur.r.stops[cur.i].n.replace(/的對面$/, ''); } }
   const one = onRoutes.size === 1 || mode === 'E', l = [...m.values()]; if (whole) for (const q of l) q.cols = ['#1c5563']; meas.font = `700 11.5px ${SANS}`;
   for (const q of l) { q.t = one ? q.no.join('·') : ''; q.r = one ? Math.max(9.5, meas.measureText(q.t).width / 2 + 5) : 5; q.w = (q.now ? 1e5 : 0) + (q.imp || 0) * 1e3 + (q.p ? 1000 - (q.p.rank ?? 500) : 0); }
   markCache = { key, l }; return l;
@@ -475,9 +475,9 @@ function cardAt(s) {
   return `<div class="ttl"><h2>這裡是</h2>${c ? `<button type="button" class="sign" data-go="${c.key}">${esc(c.n)}</button>` : ''}</div>${N.length ? `<div class="sec"><h3>新約時候叫</h3><div class="chips">${N.map(a => chip(a)).join('')}</div></div>` : ''}${O.length ? `<div class="sec"><h3>舊約時候叫</h3><div class="chips">${O.map(a => chip(a)).join('')}</div></div>` : ''}${nb.length ? `<div class="sec"><h3>最近的聖經地點</h3><div class="chips">${nb.map(([d, p]) => chip(p, kmt(d))).join('')}</div></div>` : ''}`;
 }
 const routeOf = k => routes.find(r => r.k === k), groupOf = k => k === 'E' || k === 'J' ? k : routeOf(k)?.g || 'P';
-const stopRow = (r, t) => `<li><button type="button" data-st="${r.k}.${t.i}" style="--c:${r.col}" aria-current="${!!cur && cur.r.g === r.g && cur.r.stops[cur.i].no === t.no}"><span class="k">${t.no}</span><span><b>${esc(t.n)}</b><small>${esc(t.v)}</small>${t.tx ? `<span>${esc(t.tx)}</span>` : ''}</span></button></li>`;
+const stopRow = (r, t) => `<li><button type="button" data-st="${r.k}.${t.i}" style="--c:${r.col}" aria-current="${!!cur && (r.g === 'E' ? cur.r.g === 'E' && cur.r.stops[cur.i].no === t.no : cur.r === r && cur.i === t.i)}"><span class="k">${t.sn}</span><span><b>${esc(t.n)}</b><small>${esc(t.v)}</small>${t.tx ? `<span>${esc(t.tx)}</span>` : ''}</span></button></li>`;
 const stopList = r => `<ol class="stops">${r.stops.map(t => stopRow(r, t)).join('')}</ol>`;
-const wholeList = () => ofGroup('E').map((r, n) => `<h3 class="part" style="--c:${r.col}">${r.n}<small>${esc(r.ref)}</small></h3><p class="note" style="margin-top:6px">${esc(r.about)}。</p><ol class="stops">${r.stops.slice(n ? 1 : 0).map(t => stopRow(r, t)).join('')}</ol>`).join('');
+const wholeList = (g = 'E') => ofGroup(g).map((r, n) => `<h3 class="part" style="--c:${r.col}">${r.n}<small>${esc(r.ref)}</small></h3><p class="note" style="margin-top:6px">${esc(r.about)}。</p><ol class="stops">${r.stops.slice(n && g === 'E' ? 1 : 0).map(t => stopRow(r, t)).join('')}</ol>`).join('');
 const chap = (b, c) => byChapter.get(b * 1000 + c) || [];
 function nextChap(b, c, d) { for (let i = 0; i < 1300; i++) { c += d; if (c < 1) { b--; if (b < 0) return null; c = books[b].ch; } else if (c > books[b].ch) { b++; if (b > 65) return null; c = 1; } if (chap(b, c).length) return [b, c]; } return null; }
 function cardVerses(s) {
@@ -491,14 +491,15 @@ const dotted = r => r.legs.some(L => L.some(p => p.t === 'u'));
 function cardStop(r, t) {
   const p = t.p, Ex = r.g === 'E', Je = r.g === 'J', doubt = p && /不確定|不知道/.test(p.today), where = p?.t === 'c' ? `<div class="now">現在也叫<span class="sign">${esc(p.n)}</span></div>` : p?.t === 'a' ? `<div class="now">現在<span class="sign">${esc(p.today)}</span></div>` : Je && p?.city ? '<div class="now">現在<span class="sign">耶路撒冷</span>城裡</div>' : !p || p.sea ? (p?.sg ? `<div class="now">現在叫<span class="sign">${esc(p.sg)}</span></div>` : '') : doubt ? `<div class="now">${esc(p.today)}</div>` : p.same || p.sign ? `<div class="now">現在<span class="sign">${esc(p.same ? p.n : p.today || p.sign)}</span>${esc(p.co)}</div>` : p.co || p.today ? `<div class="now">現在<span class="sign">${esc(p.co || p.today)}</span>${p.co ? esc(p.today) : ''}</div>` : '';
   const note = t.note || (p && p.t === 'p' && !t.own && p.c < 2 && !doubt ? '位置不確定，這裡標的只是其中一種說法。' : '');
-  return `<div class="ttl"><h2>${esc(t.n)}</h2><span class="ex">${Ex ? '出埃及' : Je ? '耶穌' : r.n}，第 ${t.no} 站</span></div>${where}<ul class="ev" style="--mark:${r.col}"><li>${t.tx ? esc(t.tx) + ' ' : ''}${t.v.split('；').map(rlink).join(' ')}</li></ul>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="pg">${p ? `<button type="button" class="chip" data-go="${esc(p.key)}">看${esc(p.n)}</button>` : ''}<button type="button" class="chip" data-go="r=${Ex ? 'E' : r.k}">${Je ? '看這一段' : '看整條路線'}</button></div>${Je && p ? jesusHere(p, '耶穌在這裡，還有', t.no) : ''}<details><summary>${Je ? `「${r.n}」的 ${partNos(r).length} 站` : `全部 ${Ex ? LASTNO : r.stops.length} 站`}</summary>${Ex ? wholeList() : stopList(r)}</details>`;
+  return `<div class="ttl"><h2>${esc(t.n)}</h2><span class="ex">${Ex ? '出埃及' : r.n}，第 ${t.sn} 站</span></div>${where}<ul class="ev" style="--mark:${r.col}"><li>${t.tx ? esc(t.tx) + ' ' : ''}${t.v.split('；').map(rlink).join(' ')}</li></ul>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="pg">${p ? `<button type="button" class="chip" data-go="${esc(p.key)}">看${esc(p.n)}</button>` : ''}<button type="button" class="chip" data-go="r=${Ex ? 'E' : r.k}">${Je ? '看這一段' : '看整條路線'}</button></div>${Je && p ? jesusHere(p, '耶穌在這裡，還有', t.no) : ''}<details><summary>全部 ${Ex ? LASTNO : r.stops.length} 站</summary>${Ex ? wholeList() : stopList(r)}</details>`;
 }
-/** the stops that belong to this part: without the one it only sets out from */
-const partNos = r => r.stops.filter(t => t.h);
+const SHORTJ = { j1: '出生', j3: '加利利' };
+/** the same card as Paul's: the parts to choose from stay on top */
 function cardJesus(s) {
-  const r = routeOf(s.k), all = ofGroup('J');
-  if (r) return `<div class="ttl big"><h2>${r.n}</h2><span class="ex">${esc(r.ref)}</span></div><p class="note">${esc(r.about)}。${!r.legs.some(l => l.length) ? '' : r.k === 'j6' ? '咖啡色的線是那時候的城牆，藍色的虛線是現在的舊城牆，都只是大概。' : dotted(r) ? '線只是大概的路；點點的線，是不知道走哪裡的路。' : '線只是大概的路。'}</p>${stopList(r)}<div class="pg"><button type="button" class="chip" data-go="r=J">看全部 ${all.length} 段</button></div>`;
-  return `<div class="ttl big"><h2>耶穌走過的地方</h2><span class="ex">一共 ${LAST.J} 站</span></div><p class="note">分成 ${all.length} 段，點一段來看。四本福音書寫的事和先後不完全一樣，這裡把四本合起來排；地點或先後不確定的，卡片上會寫。</p><ol class="stops toc">${all.map(r => `<li><button type="button" data-part="${r.k}" style="--c:${r.col}"><span class="k"></span><span><b>${r.n}</b><small>${esc(r.ref)}</small><span>${esc(r.about.split('。')[0])}</span></span></button></li>`).join('')}</ol>`;
+  const r = routeOf(s.k), b = (k, n, c) => `<button type="button" data-part="${k}" aria-pressed="${s.k === k}" style="--c:${c}"><i></i>${n}</button>`;
+  const top = `<div class="rts" role="group" aria-label="選一段來看">${b('J', '全部', '#1c5563')}${ofGroup('J').map(r => b(r.k, SHORTJ[r.k] || r.n, r.col)).join('')}</div>`;
+  if (r) return `${top}<div class="ttl big"><h2>${r.n}</h2><span class="ex">${esc(r.ref)}</span></div><p class="note">${esc(r.about)}。${!r.legs.some(l => l.length) ? '' : r.k === 'j6' ? '咖啡色的線是那時候的城牆，藍色的虛線是現在的舊城牆，都只是大概。' : dotted(r) ? '線只是大概的路；點點的線，是不知道走哪裡的路。' : '線只是大概的路。'}</p>${stopList(r)}`;
+  return `${top}<div class="ttl big"><h2>耶穌走過的地方</h2></div><p class="note">四本福音書寫的事和先後不完全一樣，這裡把四本合起來排；地點或先後不確定的，卡片上會寫。</p>${wholeList('J')}`;
 }
 function cardExodus(s) {
   const r = routeOf(s.k), b = (k, n, c) => `<button type="button" data-part="${k}" aria-pressed="${s.k === k}" style="--c:${c}">${n}</button>`;
@@ -531,7 +532,7 @@ function topics(v) {
   if (/逃城|庇護城/.test(f)) o.push({ ic: '經', mk: 'v', n: '六座逃城', d: '書 20:7–8，點這裡全部亮起來', s: { t: 'v', b: 5, c: 20, v1: 7, v2: 8 } });
   for (const [x, no] of [[/嗎哪/, 9], [/銅蛇|火蛇/, 20], [/十誡|會幕/, 12], [/探子|窺探/, 15], [/雲柱|火柱/, 3], [/過約旦河/, 28]]) if (x.test(f) && f.length < 8) { const a = byNo(no), t = routeOf(a.k).stops[a.i]; o.push({ ic: '出', mk: 'v', n: t.n, d: `出埃及第 ${no} 站：${t.tx}`, s: { t: 'r', ...a } }); }
   if (!/保羅|摩西|以色列人/.test(f) && f.length < 12) for (const [x, no] of JWORDS) if (x.test(f)) { const a = byNo(no, '', 'J'), r = routeOf(a.k), t = r.stops[a.i]; o.push({ ic: '耶', mk: 'v', n: t.h, d: `${t.n}，${t.v.split('；')[0]}`, s: { t: 'r', ...a } }); }
-  if (/耶穌|福音書|主的?腳蹤|路線|行程|旅程/.test(f) && !/保羅|出埃及|摩西/.test(f)) o.unshift({ ic: '耶', mk: 'v', n: '耶穌走過的地方', d: `從伯利恆到橄欖山，一共 ${LAST.J} 站`, s: { t: 'r', k: 'J', i: null } });
+  if (/耶穌|福音書|主的?腳蹤|路線|行程|旅程/.test(f) && !/保羅|出埃及|摩西/.test(f)) o.unshift({ ic: '耶', mk: 'v', n: '耶穌走過的地方', d: `從伯利恆到橄欖山，分成 ${ofGroup('J').length} 段`, s: { t: 'r', k: 'J', i: null } });
   if (/^曠野$|出埃及(?!記|记)|過紅海|曠野四十年|飄流|漂流|四十二站|摩西|路線|行程|旅程/.test(f) && !/保羅|耶穌/.test(f)) o.push({ ic: '出', mk: 'v', n: '出埃及的路線', d: `從蘭塞到迦南，一共 ${LASTNO} 站`, s: { t: 'r', k: 'E', i: null } });
   if (/保羅|宣教|傳道|旅行|路線|行程|旅程|第[一二三]次|[去往]羅馬/.test(f) && !/出埃及|摩西|耶穌/.test(f)) { const w = /一/.test(f) ? '1' : /二/.test(f) ? '2' : /三/.test(f) ? '3' : /羅馬/.test(f) ? '4' : ''; for (const r of ofGroup('P')) if (!w || r.k === w) o.push({ ic: r.k === '4' ? '羅' : '一二三'[+r.k - 1], mk: 'v', n: `保羅${r.n}`, d: r.ref, s: { t: 'r', k: r.k, i: null } }); }
   return o;
@@ -578,8 +579,7 @@ function core(l) {
 const fitList = (l, max = 8, d = .35, more = 46) => { const b = [[999, 999], [-999, -999]]; let n = 0; const ex = (x, y) => { n++; b[0][0] = Math.min(b[0][0], x); b[0][1] = Math.min(b[0][1], y); b[1][0] = Math.max(b[1][0], x); b[1][1] = Math.max(b[1][1], y); }; for (const e of l) { if (e.lo != null) ex(e.lo, e.la); } if (!n) return; fit([[b[0][0] - d, b[0][1] - d], [b[1][0] + d, b[1][1] + d]], max, more); };
 function open(html, s) {
   sheet.classList.add('drag'); body.innerHTML = html; body.scrollTop = 0; sheet.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.remove('drag'))); const bk = depth > 0 && !(s?.t === 'r' && s.i == null); $('#back').hidden = !bk; sheet.classList.toggle('hasback', bk); snapTo('half'); foot.hidden = true;
-  if (s?.t === 'r' && s.i != null) { const r = routeOf(s.k), no = r.stops[s.i].no, n = LAST[r.g] || r.stops.length; foot.hidden = false; foot.innerHTML = `<button type="button" class="chip" data-step="-1" ${no > 1 ? '' : 'disabled'}>‹ 上一站</button><output>${no}／${n}</output><button type="button" class="chip" data-step="1" ${no < n ? '' : 'disabled'}>下一站 ›</button>`; }
-  else if (s?.t === 'r' && groupOf(s.k) === 'J' && s.k !== 'J') { const l = ofGroup('J').map(r => r.k), i = l.indexOf(s.k); foot.hidden = false; foot.innerHTML = `<button type="button" class="chip" data-pt="${l[i - 1] || ''}" ${i ? '' : 'disabled'}>‹ 上一段</button><output>第 ${i + 1} 段，共 ${l.length} 段</output><button type="button" class="chip" data-pt="${l[i + 1] || ''}" data-step="1" ${i < l.length - 1 ? '' : 'disabled'}>下一段 ›</button>`; }
+  if (s?.t === 'r' && s.i != null) { const r = routeOf(s.k), no = r.stops[s.i].sn, n = r.g === 'E' ? LASTNO : r.stops.length, nx = no === n && nextPart(r.k); foot.hidden = false; foot.innerHTML = `<button type="button" class="chip" data-step="-1" ${no > 1 ? '' : 'disabled'}>‹ 上一站</button><output>${no}／${n}</output><button type="button" class="chip" data-step="1" ${nx ? `data-pt="${nx}"` : no < n ? '' : 'disabled'}>${nx ? '下一段' : '下一站'} ›</button>`; }
   measure();
 }
 function show(s, back) {
@@ -608,6 +608,8 @@ function show(s, back) {
   }
   arrange();
 }
+/** after the last stop of a part of the life of Jesus comes the next part */
+const nextPart = k => { const l = ofGroup('J').map(r => r.k), i = l.indexOf(k); return i < 0 ? '' : l[i + 1] || ''; };
 /** how near to look at a part, or at one stop and the way to it */
 function seeJesus(r, i) {
   const box = (l, max, d, more) => fitList(l.map(([lo, la]) => ({ lo, la })), max, d, more);
@@ -679,10 +681,10 @@ body.addEventListener('click', e => {
   else if (d.rt) { if (onRoutes.has(d.rt)) { onRoutes.delete(d.rt); const k = [...onRoutes].pop() || null; go({ t: 'r', k, i: null }, false); } else go({ t: 'r', k: d.rt, i: null }, false); fitList(routes.filter(r => onRoutes.has(r.k)).flatMap(r => r.stops), 7); }
   else if (d.st) { const [k, i] = d.st.split('.'); go({ t: 'r', k, i: +i }, now.i == null); }
 });
-foot.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.dataset.pt) return go({ t: 'r', k: b.dataset.pt, i: null }, false); if (b && now?.t === 'r' && now.i != null) { const r = routeOf(now.k), n = +b.dataset.step, x = LAST[r.g] ? byNo(r.stops[now.i].no + n, r.k, r.g) : r.stops[now.i + n] && { k: r.k, i: now.i + n }; if (x) go({ t: 'r', ...x }, false); } });
+foot.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.dataset.pt) return go({ t: 'r', k: b.dataset.pt, i: null }, false); if (b && now?.t === 'r' && now.i != null) { const r = routeOf(now.k), n = +b.dataset.step, x = r.g === 'E' ? byNo(r.stops[now.i].no + n, r.k) : r.stops[now.i + n] && { k: r.k, i: now.i + n }; if (x) go({ t: 'r', ...x }, false); } });
 $('#shut').addEventListener('click', leave); $('#back').addEventListener('click', () => history.back());
 for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => {
-  const m = b.dataset.m; hideSug(); if (m === 'E' || m === 'J') return go({ t: 'r', k: m, i: null }); if (m === 'R') return go({ t: 'r', k: now?.t === 'r' && groupOf(now.k) === 'P' && now.k ? now.k : '2', i: null });
+  const m = b.dataset.m; hideSug(); if (m === 'E') return go({ t: 'r', k: 'E', i: null }); if (m === 'J') return go({ t: 'r', k: now?.t === 'r' && groupOf(now.k) === 'J' && now.k ? now.k : 'j1', i: null }); if (m === 'R') return go({ t: 'r', k: now?.t === 'r' && groupOf(now.k) === 'P' && now.k ? now.k : '2', i: null });
   baseMode = m; if (now?.t === 'r' || focus) leave(); setMode(m); if (m !== 'all' && sel?.te && !(sel.te & (m === 'N' ? 1 : 2))) leave(); arrange(); toast({ all: '顏色是現在的國家', N: '顏色是羅馬的省；放大以色列，看得到加利利、撒馬利亞、猶太', O: '顏色是舊約時候的國；放大以色列，看得到各支派的地' }[m], 3600);
 });
 $('#zin').addEventListener('click', () => map.zoomIn({ duration: 250 })); $('#zout').addEventListener('click', () => map.zoomOut({ duration: 250 })); $('#home').addEventListener('click', () => { const p = inset(); map.fitBounds(HOME, { padding: p, duration: calm.matches ? 0 : 900 }); });

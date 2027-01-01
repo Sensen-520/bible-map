@@ -133,8 +133,9 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .ttl.big{margin-top:10px;padding-left:0;min-height:0}
 .ttl.big h2{font-size:22px}
 #sheet.hasback .ttl.big{padding-left:0}
-.parts,.rts{display:flex;flex-wrap:wrap;gap:7px;padding:1px 46px 0 0}
-.parts button,.rts button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 12px;border-radius:9px;background:var(--soft);font-weight:500;font-size:14.5px;line-height:1.3}
+.parts,.rts{padding-top:1px;margin-bottom:-7px}
+.parts::before,.rts::before{content:"";float:right;width:40px;height:36px} /* only the first row makes room for the button that closes the card */
+.parts button,.rts button{margin:0 7px 7px 0;vertical-align:top;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 12px;border-radius:9px;background:var(--soft);font-weight:500;font-size:14.5px;line-height:1.3}
 .parts button::before,.rts i{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
 .rts button[aria-pressed=false] i{background:none;box-shadow:inset 0 0 0 1.8px var(--c)}
 .parts button[aria-pressed=true],.rts button[aria-pressed=true]{background:var(--c);color:#fff;font-weight:600}
@@ -147,7 +148,6 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .stops li+li{border-top:1px solid var(--line)}
 .stops button{display:flex;gap:12px;width:100%;text-align:left;padding:10px 4px 10px 0}
 .stops .k{flex:none;width:24px;height:24px;border-radius:50%;background:var(--c);color:#fff;font-weight:600;font-size:12.5px;display:grid;place-items:center;margin-top:1px}
-.toc .k{width:12px;height:12px;margin:7px 4px 0 2px}
 .stops b{font:700 17px/1.45 var(--serif);margin-right:8px}
 .stops small{font-size:13px;color:var(--today);white-space:nowrap}
 .stops span span{display:block;font-size:14.5px;line-height:1.55;color:#4b463d}
