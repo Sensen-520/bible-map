@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '7794bb80';
+const V = '01343e70';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -115,10 +115,10 @@ const style = {
     { id: 'jer-wall', type: 'line', source: 'jer', minzoom: 11.9, filter: ['all', ['==', ['geometry-type'], 'LineString'], ['in', ['get', 'k'], ['literal', ['wall1', 'temple']]]], layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#a07a50', 'line-opacity': near0(1), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 14.5, 3.6] } },
     { id: 'jer-wall2', type: 'line', source: 'jer', minzoom: 11.9, filter: ['==', ['get', 'k'], 'wall2'], layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#a07a50', 'line-opacity': near0(1), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 14.5, 3.6], 'line-dasharray': [.01, 2] } },
     { id: 'sel-line', type: 'line', source: 'sel', filter: ['!', ['has', 'small']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': RED, 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 3.4, ['has', 'many'], 1, 1.5], 'line-opacity': ['case', ['has', 'many'], .6, .85] } },
-    { id: 'way0', type: 'line', source: 'way', filter: ['!=', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': PAPER, 'line-opacity': .9, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3.6, 7, 6], 'line-offset': ['get', 'o'] } },
-    { id: 'way', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'l'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.7, 7, 3], 'line-offset': ['get', 'o'] } },
-    { id: 'waysea', type: 'line', source: 'way', filter: ['==', ['get', 't'], 's'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.7, 7, 2.8], 'line-dasharray': [2.6, 1.7], 'line-offset': ['get', 'o'] } }
-    ,{ id: 'waydot', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 2.2, 7, 3.8], 'line-dasharray': [.01, 2], 'line-offset': ['get', 'o'] } }
+    { id: 'way0', type: 'line', source: 'way', filter: ['!=', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': PAPER, 'line-opacity': .9, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3.6, 7, ['*', 6, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
+    { id: 'way', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'l'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.7, 7, ['*', 3, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
+    { id: 'waysea', type: 'line', source: 'way', filter: ['==', ['get', 't'], 's'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.7, 7, ['*', 2.8, ['get', 'w']]], 'line-dasharray': [2.6, 1.7], 'line-offset': ['get', 'o'] } }
+    ,{ id: 'waydot', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 2.2, 7, ['*', 3.8, ['get', 'w']]], 'line-dasharray': [.01, 2], 'line-offset': ['get', 'o'] } }
   ]
 };
 const HOME = wide.matches ? [[17.5, 26.6], [48.8, 42.4]] : [[21.6, 25.5], [46.2, 42.5]];
@@ -236,7 +236,7 @@ function arrange() {
   // well-known towns keep their dot free, so that the name of a neighbour does not hide them
   for (const [it, x, y] of C) if (it.k === 'dot') { if (focus?.has(it.e)) box.push([x - 7, y - 7, x + 7, y + 7, it.e]); else if (it.e.rank < 70) box.push([x - 4, y - 4, x + 4, y + 4, it.e, 1]); }
   // journeys: the numbers are always there, so names make room for them
-  const stops = []; if (onWay()) { const q = []; for (const s of [...marks()].sort((a, b) => !!b.now - !!a.now || (b.imp || 0) - (a.imp || 0) || a.ix - b.ix)) { s.dx = s.dy = 0; const [x, y] = spotOf(s); s.gone = allJ() && z < 8.7 && !(s.imp > 2); if (s.gone) continue; s.tiny = !s.now && q.some(o => s.t || !allJ() ? Math.abs(o[0] - x) < o[2] + s.r + 1 && Math.abs(o[1] - y) < 19 : Math.hypot(o[0] - x, o[1] - y) < 9.5);
+  const stops = []; if (onWay()) { const q = []; for (const s of [...marks()].sort((a, b) => !!b.now - !!a.now || (b.imp || 0) - (a.imp || 0) || a.ix - b.ix)) { s.dx = s.dy = 0; const [x, y] = spotOf(s); s.tiny = !s.now && q.some(o => s.t || !allJ() ? Math.abs(o[0] - x) < o[2] + s.r + 1 && Math.abs(o[1] - y) < 19 : Math.hypot(o[0] - x, o[1] - y) < 9.5);
     // no room for the number: push it aside, with a thin line to its place
     if (s.tiny && s.t && (mode === 'J' || (mode === 'E' && s.imp > 5)) && x > vx0 && x < VW && y > vy0 && y < vy1) {
       const o = q.reduce((a, b) => Math.hypot(b[0] - x, b[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? b : a), w = Math.atan2(y - o[1] + .01, x - o[0]), ok = ([a, b]) => { const X = x + a, Y = y + b; return X - s.r > vx0 + 2 && X + s.r < VW - 2 && Y - 10 > vy0 + 2 && Y + 10 < vy1 - 2 && !q.some(o => Math.abs(o[0] - X) < o[2] + s.r + 3 && Math.abs(o[1] - Y) < 22); };
@@ -280,8 +280,8 @@ const named = [], spotOf = s => [MX(s.lo) * K.kx + K.x + (s.dx || 0), MY(s.la) *
 let markCache = null;
 function marks() {
   const key = [...onRoutes].join() + '|' + (cur ? cur.r.k + cur.i : ''); if (markCache?.key === key) return markCache.l;
-  const whole = allJ(), m = new Map(); for (const r of routes) if (onRoutes.has(r.k)) for (const s of r.stops) { if (whole && !(s.p?.t === 'c' || (s.p?.t === 'p' && !s.own && s.p.id !== 'mount-tabor'))) continue; const k = s.lo.toFixed(3) + s.la.toFixed(3); if (!m.has(k)) m.set(k, { lo: s.lo, la: s.la, p: s.p, n: s.n.replace(/的對面$/, ''), no: [], cols: [], w: 0, r: 9.5, ix: s.no, first: [r, s.i] }); const q = m.get(k); if (!q.no.includes(s.sn)) q.no.push(s.sn); if (r.g === 'E') q.imp = Math.max(q.imp || 0, MAIN.get(s.no) || 0); if (r.g === 'J') q.imp = Math.max(q.imp || 0, IMPJ[s.p?.id] || 0); if (!q.cols.includes(r.col)) q.cols.push(r.col); if (cur && cur.r === r && cur.r.stops[cur.i].lo === s.lo && cur.r.stops[cur.i].la === s.la) { q.now = true; q.n = cur.r.stops[cur.i].n.replace(/的對面$/, ''); } }
-  const one = onRoutes.size === 1 || mode === 'E', l = [...m.values()]; if (whole) for (const q of l) q.cols = ['#1c5563']; meas.font = `700 11.5px ${SANS}`;
+  const m = new Map(); for (const r of routes) if (onRoutes.has(r.k)) for (const s of r.stops) { const k = s.lo.toFixed(3) + s.la.toFixed(3); if (!m.has(k)) m.set(k, { lo: s.lo, la: s.la, p: s.p, n: s.n.replace(/的對面$/, ''), no: [], cols: [], w: 0, r: 9.5, ix: s.no, first: [r, s.i] }); const q = m.get(k); if (!q.no.includes(s.sn)) q.no.push(s.sn); if (r.g === 'E') q.imp = Math.max(q.imp || 0, MAIN.get(s.no) || 0); if (r.g === 'J') q.imp = Math.max(q.imp || 0, IMPJ[s.p?.id] || 0); if (!q.cols.includes(r.col)) q.cols.push(r.col); if (cur && cur.r === r && cur.r.stops[cur.i].lo === s.lo && cur.r.stops[cur.i].la === s.la) { q.now = true; q.n = cur.r.stops[cur.i].n.replace(/的對面$/, ''); } }
+  const one = onRoutes.size === 1 || mode === 'E', l = [...m.values()]; if (allJ()) for (const q of l) if (q.cols.length > 3) q.cols = ['#1c5563']; meas.font = `700 11.5px ${SANS}`;
   for (const q of l) { q.t = one ? q.no.join('·') : ''; q.r = one ? Math.max(9.5, meas.measureText(q.t).width / 2 + 5) : 5; q.w = (q.now ? 1e5 : 0) + (q.imp || 0) * 1e3 + (q.p ? 1000 - (q.p.rank ?? 500) : 0); }
   markCache = { key, l }; return l;
 }
@@ -295,7 +295,7 @@ function draw() {
   }
   for (const it of top) if (sel !== it.e) one(it); for (const it of top) if (sel === it.e) one(it);
   if (onWay()) {
-    const l = marks().filter(s => !s.gone); for (const s of l) if (s.dx || s.dy) leader(s);
+    const l = [...marks()]; for (const s of l) if (s.dx || s.dy) leader(s);
     for (const s of l.sort((a, b) => !!b.tiny - !!a.tiny)) { const [x, y] = spotOf(s); if (x < -40 || x > VW + 40 || y < -40 || y > VH + 40) continue; badge(s, x, y); }
     for (const [s, o] of named) { const [x, y] = spotOf(s); cx.drawImage(o.a.c, x + o.X - o.a.P, y + o.Y - o.a.P, o.a.c.width / R, o.a.c.height / R); }
   }
@@ -329,7 +329,7 @@ function badge(s, x, y) {
   if (s.t) { cx.fillStyle = '#fff'; cx.font = `700 11.5px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(s.t, x, y + .6); cx.textAlign = 'left'; }
 }
 function arrows() {
-  if (allJ()) return; cx.globalAlpha = 1; for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) {
+  cx.globalAlpha = 1; for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) {
     if (!p.mid) { let s = 0; const d = p.c.slice(1).map((q, i) => { const l = Math.hypot(MX(q[0]) - MX(p.c[i][0]), MY(q[1]) - MY(p.c[i][1])); s += l; return s; }), i = d.findIndex(v => v >= s * .52); p.len = s; p.mid = [p.c[i], p.c[i + 1]]; }
     if (p.len * K.kx < 64) continue; const [a, b] = p.mid, x0 = MX(a[0]) * K.kx + K.x, y0 = MY(a[1]) * K.ky + K.y, x = MX(b[0]) * K.kx + K.x, y = MY(b[1]) * K.ky + K.y; if (x < 0 || x > VW || y < 0 || y > VH) continue;
     const o = offs(r.k), t = Math.atan2(y - y0, x - x0); cx.save(); cx.translate(x - Math.sin(t) * o, y + Math.cos(t) * o); cx.rotate(t); cx.beginPath(); cx.moveTo(-5, -5); cx.lineTo(5.6, 0); cx.lineTo(-5, 5); cx.closePath(); cx.lineJoin = 'round'; cx.strokeStyle = PAPER; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = r.col; cx.fill(); cx.restore();
@@ -342,7 +342,7 @@ const later = () => { const n = performance.now(); if (n - tick > 90) { tick = n
 /** what is under the finger */
 function under(p) {
   let best = null, bd = 1e9; const t = wide.matches ? 4 : 9;
-  if (onWay()) { for (const s of marks()) { if (s.gone) continue; const [x, y] = spotOf(s), d = Math.hypot(p.x - x, p.y - y); if (d < s.r + t + 4 && d < bd) { bd = d; best = { stop: s }; } } for (const [s, o] of named) { const q = spotOf(s), x = q[0] + o.X, y = q[1] + o.Y; if (!best && p.x > x - 3 && p.x < x + o.a.w + 3 && p.y > y - 3 && p.y < y + o.a.h + 3) best = { stop: s }; } if (best) return best; }
+  if (onWay()) { for (const s of marks()) { const [x, y] = spotOf(s), d = Math.hypot(p.x - x, p.y - y); if (d < s.r + t + 4 && d < bd) { bd = d; best = { stop: s }; } } for (const [s, o] of named) { const q = spotOf(s), x = q[0] + o.X, y = q[1] + o.Y; if (!best && p.x > x - 3 && p.x < x + o.a.w + 3 && p.y > y - 3 && p.y < y + o.a.h + 3) best = { stop: s }; } if (best) return best; }
   for (const it of items) {
     if (!it.on || it.a < .3) continue; const x = it.x * K.kx + K.x, y = it.y * K.ky + K.y, o = it.on; let d = 1e9;
     if (it.k === 'dot' || it.k === 'town') { d = Math.hypot(p.x - x, p.y - y); if (d > 13 + t) d = 1e9; }
@@ -499,11 +499,12 @@ function cardStop(r, t) {
   return `<div class="ttl"><h2>${esc(t.n)}</h2><span class="ex">${Ex ? '出埃及' : r.n}，第 ${t.sn} 站</span></div>${where}<ul class="ev" style="--mark:${r.col}"><li>${t.tx ? esc(t.tx) + ' ' : ''}${t.v.split('；').map(rlink).join(' ')}</li></ul>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="pg">${p ? `<button type="button" class="chip" data-go="${esc(p.key)}">看${esc(p.n)}</button>` : ''}<button type="button" class="chip" data-go="r=${Ex ? 'E' : r.k}">${Je ? '看這一段' : '看整條路線'}</button></div>${Je && p ? jesusHere(p, '耶穌在這裡，還有', t.no) : ''}<details><summary>全部 ${Ex ? LASTNO : r.stops.length} 站</summary>${Ex ? wholeList() : stopList(r)}</details>`;
 }
 const SHORTJ = { j1: '出生', j3: '加利利' };
-/** the same card as Paul's: the parts to choose from stay on top */
+/** the same card as Paul's: every part can be turned on and off, several at once */
 function cardJesus(s) {
-  const r = routeOf(s.k), b = (k, n, c) => `<button type="button" data-part="${k}" aria-pressed="${s.k === k}" style="--c:${c}"><i></i>${n}</button>`;
-  const top = `<div class="rts" role="group" aria-label="選一段來看">${b('J', '全部', '#1c5563')}${ofGroup('J').map(r => b(r.k, SHORTJ[r.k] || r.n, r.col)).join('')}</div>`;
+  const r = routeOf(s.k), l = ofGroup('J'), full = l.every(r => onRoutes.has(r.k)), b = (k, n, c, on) => `<button type="button" data-rt="${k}" aria-pressed="${on}" style="--c:${c}"><i></i>${n}</button>`;
+  const top = `<div class="rts" role="group" aria-label="打開或關掉路線">${b('J', '全部', '#1c5563', full)}${l.map(r => b(r.k, SHORTJ[r.k] || r.n, r.col, onRoutes.has(r.k))).join('')}</div>`;
   if (r) return `${top}<div class="ttl big"><h2>${r.n}</h2><span class="ex">${esc(r.ref)}</span></div><p class="note">${esc(r.about)}。${!r.legs.some(l => l.length) ? '' : r.k === 'j6' ? '咖啡色是那時候的城牆，藍色虛線是現在的舊城牆，都只是大概。' : dotted(r) ? '點點的線，是不知道走哪裡的路。' : '線只是大概的路。'}</p>${stopList(r)}`;
+  if (!full) return `${top}<p class="note" style="margin-top:14px">點上面的按鈕，把路線一條一條打開。</p>`;
   return `${top}<div class="ttl big"><h2>耶穌走過的地方</h2></div><p class="note">四本福音書寫的事和先後不完全一樣，這裡把四本合起來排；地點或先後不確定的，卡片上會寫。</p>${wholeList('J')}`;
 }
 function cardExodus(s) {
@@ -565,7 +566,7 @@ function mark2(e) { // the outline of the chosen land, river or lake
 }
 const gKeys = new Map(Object.keys(base.g).map(k => [k.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/-$/, ''), 'g:' + k])), regionOf = e => gKeys.get(e.id) || '';
 function drawWays() {
-  const f = []; if (!allJ()) for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) f.push(feat({ type: 'LineString', coordinates: p.c }, { c: r.col, t: p.t, o: offs(r.k) })); map.getSource('way')?.setData(fc(f));
+  const f = [], w = allJ() && onRoutes.size > 2 ? .68 : 1; for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) f.push(feat({ type: 'LineString', coordinates: p.c }, { c: r.col, t: p.t, o: offs(r.k), w })); map.getSource('way')?.setData(fc(f));
 }
 function bounds(ref, lim = .03) {
   const g = shape(ref); if (!g) return null; const A = g.coordinates.map(p => { let a = 0, x0 = 999, x1 = -999, y0 = 999, y1 = -999; const r = p[0]; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; x0 = Math.min(x0, r[i][0]); x1 = Math.max(x1, r[i][0]); y0 = Math.min(y0, r[i][1]); y1 = Math.max(y1, r[i][1]); } return [Math.abs(a), x0, y0, x1, y1]; }), m = Math.max(...A.map(a => a[0])); return A.filter(a => a[0] >= m * lim).reduce((b, a) => [[Math.min(b[0][0], a[1]), Math.min(b[0][1], a[2])], [Math.max(b[1][0], a[3]), Math.max(b[1][1], a[4])]], [[999, 999], [-999, -999]]);
@@ -573,8 +574,10 @@ function bounds(ref, lim = .03) {
 /** stay as close as now when the place is already in the picture */
 const nearer = (e, z) => { const p = map.project([e.lo, e.la]), c = map.getZoom(); return p.x > 0 && p.x < VW && p.y > 0 && p.y < VH && c > z ? Math.min(c, 11.6) : z; };
 const inset = () => { const t = topEnd(); return wide.matches ? { top: 24, bottom: 24, left: 402 + 22, right: 76 } : { top: t + 14, bottom: (sheet.hidden ? 0 : sheet.offsetHeight) + 14, left: 16, right: 16 }; };
-function fit(b, maxZoom = 9, more = 22) { const p = inset(), h = VH - p.top - p.bottom, w = VW - p.left - p.right, m = Math.min(more, h / 6, w / 6); map.fitBounds(b, { padding: { top: p.top + m, bottom: p.bottom + m, left: p.left + m, right: p.right + m }, maxZoom, duration: calm.matches ? 0 : 1100 }); }
-function fly(lo, la, z) { const p = inset(); map.flyTo({ center: [lo, la], zoom: z, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration: calm.matches ? 0 : 1300 }); }
+/** the last place the map went to by itself, so that it can be shown again when the card gets shorter; not after the map was moved by hand */
+let again = null, moved = false;
+function fit(b, maxZoom = 9, more = 22) { again = () => fit(b, maxZoom, more); moved = false; const p = inset(), h = VH - p.top - p.bottom, w = VW - p.left - p.right, m = Math.min(more, h / 6, w / 6); map.fitBounds(b, { padding: { top: p.top + m, bottom: p.bottom + m, left: p.left + m, right: p.right + m }, maxZoom, duration: calm.matches ? 0 : 1100 }); }
+function fly(lo, la, z) { again = () => fly(lo, la, z); moved = false; const p = inset(); map.flyTo({ center: [lo, la], zoom: z, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration: calm.matches ? 0 : 1300 }); }
 /** leave one or two far places outside the picture when that makes the rest much easier to read */
 function core(l) {
   const a = l.filter(e => e.lo != null); if (a.length < 5) return a; const p = inset(), W = Math.max(120, VW - p.left - p.right - 92), H = Math.max(120, VH - p.top - p.bottom - 92);
@@ -583,14 +586,14 @@ function core(l) {
 }
 const fitList = (l, max = 8, d = .35, more = 46) => { const b = [[999, 999], [-999, -999]]; let n = 0; const ex = (x, y) => { n++; b[0][0] = Math.min(b[0][0], x); b[0][1] = Math.min(b[0][1], y); b[1][0] = Math.max(b[1][0], x); b[1][1] = Math.max(b[1][1], y); }; for (const e of l) { if (e.lo != null) ex(e.lo, e.la); } if (!n) return; fit([[b[0][0] - d, b[0][1] - d], [b[1][0] + d, b[1][1] + d]], max, more); };
 function open(html, s) {
-  sheet.classList.add('drag'); body.innerHTML = html; body.scrollTop = 0; sheet.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.remove('drag'))); const bk = depth > 0 && !(s?.t === 'r' && s.i == null); $('#back').hidden = !bk; sheet.classList.toggle('hasback', bk); snapTo('half'); foot.hidden = true;
+  sheet.classList.add('drag'); body.innerHTML = html; body.scrollTop = 0; sheet.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.remove('drag'))); const bk = depth > 0 && !(s?.t === 'r' && s.i == null); $('#back').hidden = !bk; sheet.classList.toggle('hasback', bk); foot.hidden = true;
   if (s?.t === 'r' && s.i != null) { const r = routeOf(s.k), no = r.stops[s.i].sn, n = r.g === 'E' ? LASTNO : r.stops.length, nx = no === n && nextPart(r.k); foot.hidden = false; foot.innerHTML = `<button type="button" class="chip" data-step="-1" ${no > 1 ? '' : 'disabled'}>‹ 上一站</button><output>${no}／${n}</output><button type="button" class="chip" data-step="1" ${nx ? `data-pt="${nx}"` : no < n ? '' : 'disabled'}>${nx ? '下一段' : '下一站'} ›</button>`; }
-  measure();
+  snapTo(snap === 'full' ? 'half' : snap, snap === 'free' ? tall : 0); measure();
 }
 function show(s, back) {
   const was = now; now = s; hideSug(); focus = null; sel = null; cur = null; toast('');
   if (!s || s.t !== 'r') { if (onWay()) { setMode(baseMode); onRoutes.clear(); drawWays(); } }
-  if (!s) { sheet.hidden = true; mark2(null); document.title = '聖經地圖'; measure(); arrange(); return; }
+  if (!s) { snap = 'half'; tall = 0; sheet.hidden = true; mark2(null); document.title = '聖經地圖'; measure(); arrange(); return; }
   if (s.t === 'e') {
     const e = s.e.c?.t === 'c' ? s.e.c : s.e; sel = e.t === 'c' && e.a ? e.a : e; open({ p: cardPlace, a: cardArea, c: cardLand, t: cardTown, w: cardWater }[e.t](e), s); mark2(e); document.title = e.n + '，聖經地圖';
     if (e.t === 'p' && !e.sea && baseMode !== 'all' && !(e.te & (baseMode === 'N' ? 1 : 2))) setMode(baseMode = 'all');
@@ -603,7 +606,7 @@ function show(s, back) {
   else if (s.t === 'at') { sel = s; const h = cardAt(s); if (!h) { now = was; return show(null); } open(h, s); mark2(null); }
   else if (s.t === 'r') {
     const g = groupOf(s.k), r = routeOf(s.k), m = g === 'P' ? 'R' : g; if (!onWay()) baseMode = mode; if (mode !== m) onRoutes.clear();
-    if (g === 'E') { const all = ofGroup('E').map(r => r.k), whole = !r || (s.i != null && onRoutes.size !== 1); onRoutes.clear(); (whole ? all : [r.k]).forEach(k => onRoutes.add(k)); } else if (g === 'J') { onRoutes.clear(); (r ? [r.k] : ofGroup('J').map(r => r.k)).forEach(k => onRoutes.add(k)); } else if (r) onRoutes.add(r.k);
+    if (g === 'E') { const all = ofGroup('E').map(r => r.k), whole = !r || (s.i != null && onRoutes.size !== 1); onRoutes.clear(); (whole ? all : [r.k]).forEach(k => onRoutes.add(k)); } else if (g === 'J') { if (!r || (s.i != null && !onRoutes.has(r.k))) onRoutes.clear(); (r ? [r.k] : s.none ? [] : ofGroup('J').map(r => r.k)).forEach(k => onRoutes.add(k)); } else if (r) onRoutes.add(r.k);
     setMode(m); if (r && s.i != null) cur = { r, i: s.i }; open(cardRoutes(s), s); mark2(null); drawWays(); document.title = (g === 'E' ? '出埃及的路線' : g === 'J' ? '耶穌走過的地方' : r ? r.n : '保羅的路線') + '，聖經地圖';
     if (g === 'J') seeJesus(r, s.i); else if (cur) {
       // the stop before and this one; near ones from closer by
@@ -618,19 +621,42 @@ const nextPart = k => { const l = ofGroup('J').map(r => r.k), i = l.indexOf(k); 
 /** how near to look at a part, or at one stop and the way to it */
 function seeJesus(r, i) {
   const box = (l, max, d, more) => fitList(l.map(([lo, la]) => ({ lo, la })), max, d, more);
-  if (!r) return fitList(marks().filter(q => q.p?.id !== 'egypt' && q.la < 33.4), 8, .02);
+  if (i == null && onRoutes.size !== 1 && r?.k !== 'j6') { const l = core(ofGroup('J').filter(r => onRoutes.has(r.k)).flatMap(r => r.stops)); return l.length ? fitList(l, 9, .02, 34) : 0; }
   if (i == null) return r.k === 'j6' ? box(r.stops.slice(1).map(t => [t.lo, t.la]), 14, .0004, 24) : box([...r.stops.map(t => [t.lo, t.la]), ...r.legs.flat().flatMap(p => p.c)], 12, .012, 34);
   const t = r.stops[i], leg = i ? r.legs[i - 1].flatMap(p => p.c) : []; if (!leg.length) return r.k === 'j7' ? t.no === 54 ? box([[t.lo, t.la], [JER.lo, JER.la]], 12, .006) : fly(t.lo, t.la, { 55: 12.9, 56: 10, 57: 8.8, 58: 13.3 }[t.no] || 9) : fly(t.lo, t.la, r.k === 'j6' ? 13.6 : t.no === 1 ? 9.2 : 8.6);
   const x = leg.map(c => c[0]), y = leg.map(c => c[1]), k = dist(Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)); box([...leg, [t.lo, t.la], ...(r.k === 'j6' ? [[35.2354, 31.778], [35.2335, 31.7745]] : [])], r.k === 'j6' ? 14.2 : k < 12 ? 10.8 : k < 40 ? 9.9 : 8.7, k * .0006);
 }
-/* the card slides on a phone: pull the top edge */
-function snapTo(k) { snap = k; const h = innerHeight - topEnd(); sheet.style.setProperty('--sh', (k === 'full' ? h - 8 : Math.max(200, Math.round(innerHeight * .44))) + 'px'); }
+/* the card on a phone: pull it down and it gets shorter, pull it up and it gets longer, and it stays where it is let go. Only the cross closes it. */
+let tall = 0; // a height chosen by hand, in px; 0 = one of the three steps: low (only the title), half, full
+const outer = e => e ? e.offsetHeight : 0, step = k => k === 'full' ? innerHeight - topEnd() - 8 : k === 'half' ? Math.max(200, Math.round(innerHeight * .44)) : lowest();
+/** just enough for the buttons or the title, and for going on to the next stop */
+function lowest() { const f = body.firstElementChild, n = f?.nextElementSibling; return 18 + (f?.matches('.rts,.parts') ? 46 : outer(f) + (n?.matches('.now') ? outer(n) + 6 : 4)) + (foot.hidden ? 4 : outer(foot)) + (parseFloat(getComputedStyle(sheet).paddingBottom) || 0); }
+function snapTo(k, px = 0) { snap = k; tall = px; const low = k === 'low' && !wide.matches; sheet.classList.toggle('low', low); if (low) { body.scrollTop = 0; body.querySelector('.rts [aria-pressed=true],.parts [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); } sheet.style.setProperty('--sh', Math.round(px || step(k)) + 'px'); }
 {
-  const g = sheet.querySelector('.grip'); let y0 = 0, h0 = 0, t0 = 0, on = false;
-  g.addEventListener('pointerdown', e => { on = true; y0 = e.clientY; h0 = sheet.offsetHeight; t0 = e.timeStamp; g.setPointerCapture(e.pointerId); sheet.classList.add('drag'); });
-  g.addEventListener('pointermove', e => { if (on) { const h = Math.max(60, h0 - (e.clientY - y0)); sheet.style.setProperty('--sh', h + 'px'); sheet.style.height = h + 'px'; measure(); } });
-  const end = e => { if (!on) return; on = false; sheet.classList.remove('drag'); sheet.style.height = ''; const d = e.clientY - y0, v = d / Math.max(1, e.timeStamp - t0); if (Math.abs(d) < 6) snapTo(snap === 'full' ? 'half' : 'full'); else if (d < -40 || v < -.4) snapTo('full'); else if (d > 110 || v > .7) { if (snap === 'full' && d < 320) snapTo('half'); else return leave(); } else snapTo(snap); measure(); setTimeout(measure, 260); };
-  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  let on = null; // while a finger holds the card: where it began, how high the card was, the last few moves
+  const hold = (y, t) => { on = { y, h: sheet.offsetHeight, far: 0, last: [[y, t]] }; sheet.classList.add('drag'); sheet.classList.remove('low'); };
+  const pull = (y, t) => { const h = Math.max(56, Math.min(step('full'), on.h - (y - on.y))); on.far = Math.max(on.far, Math.abs(y - on.y)); on.last.push([y, t]); if (on.last.length > 5) on.last.shift(); sheet.style.setProperty('--sh', h + 'px'); sheet.style.height = h + 'px'; measure(); };
+  const drop = () => {
+    if (!on) return; const h = sheet.offsetHeight, [y0, t0] = on.last[0], [y1, t1] = on.last[on.last.length - 1], v = (y1 - y0) / Math.max(16, t1 - t0), { far, h: was } = on; on = null; sheet.style.height = ''; sheet.classList.remove('drag');
+    const at = ['low', 'half', 'full'].map(k => [k, step(k)]);
+    if (far < 6) snapTo(snap === 'half' || (snap === 'free' && tall < at[1][1]) ? 'full' : 'half'); // only touched
+    else if (Math.abs(v) > .45) { const k = v > 0 ? at.filter(([, x]) => x < Math.min(h, was) - 8).pop() || at[0] : at.find(([, x]) => x > Math.max(h, was) + 8) || at[2]; snapTo(k[0]); } // a quick push: on to the next step
+    else { const k = at.find(([, x]) => Math.abs(x - h) < 30) || (h < at[0][1] ? at[0] : null); k ? snapTo(k[0]) : snapTo('free', h); }
+    settle();
+  };
+  const settle = () => { measure(); arrange(); setTimeout(() => { measure(); if (!moved && snap !== 'full' && !wide.matches) again?.(); arrange(); }, 260); };
+  const g = sheet.querySelector('.grip');
+  g.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; hold(e.clientY, e.timeStamp); g.setPointerCapture(e.pointerId); }); g.addEventListener('pointermove', e => { if (on && e.pointerType !== 'touch') pull(e.clientY, e.timeStamp); }); for (const k of ['pointerup', 'pointercancel']) g.addEventListener(k, e => { if (e.pointerType !== 'touch') drop(); });
+  // with a finger the whole card can be pulled: always by its top edge, and by the text when there is nothing above it to scroll back to
+  let st = null;
+  sheet.addEventListener('touchstart', e => { if (wide.matches || e.touches.length > 1) { st = null; return; } const t = e.touches[0]; st = { x: t.clientX, y: t.clientY, t: e.timeStamp, grip: !!e.target.closest('.grip'), foot: !!e.target.closest('#foot'), go: 0 }; if (st.grip) { st.go = 1; hold(st.y, st.t); } }, { passive: true });
+  sheet.addEventListener('touchmove', e => {
+    if (!st || st.go < 0) return; const t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+    // decide early: once the browser has begun to scroll by itself it cannot be told to stop
+    if (!st.go) { if (Math.hypot(dx, dy) < 3) return; st.go = Math.abs(dx) > Math.abs(dy) ? -1 : st.foot || snap === 'low' || (dy > 0 && body.scrollTop <= 0) ? 1 : -1; if (st.go < 0) return; hold(st.y, st.t); }
+    if (e.cancelable) e.preventDefault(); pull(t.clientY, e.timeStamp);
+  }, { passive: false });
+  for (const k of ['touchend', 'touchcancel']) sheet.addEventListener(k, () => { if (st?.go === 1) drop(); st = null; });
 }
 function measure() { const t = topEnd(), r = document.documentElement.style; r.setProperty('--hh', t + 'px'); r.setProperty('--sv', (wide.matches || sheet.hidden ? 0 : Math.min(sheet.offsetHeight, innerHeight * .5)) + 'px'); const vv = window.visualViewport; r.setProperty('--sugh', Math.max(170, (vv ? vv.height : innerHeight) - t - 20) + 'px'); }
 function leave() { const n = level; depth = 0; now = null; try { if (bare && n > 0) { level = 0; mute = true; history.go(-n); } else history.replaceState({ d: 0, l: n }, '', location.pathname); } catch { mute = false; } show(null); }
@@ -664,7 +690,7 @@ function suggest() {
   sug.innerHTML = h; sug.scrollTop = 0; sug.hidden = false; q.setAttribute('aria-expanded', 'true'); measure();
 }
 function hideSug() { sug.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); }
-function choose(s) { if (!s) return; if (s.t === 'e') { remember(s.e.key); q.value = s.e.n; } q.blur(); $('#clr').hidden = !q.value; go(s); }
+function choose(s) { if (!s) return; snap = 'half'; tall = 0; if (s.t === 'e') { remember(s.e.key); q.value = s.e.n; } q.blur(); $('#clr').hidden = !q.value; go(s); }
 let comp = false; q.addEventListener('compositionstart', () => comp = true); q.addEventListener('compositionend', () => { comp = false; suggest(); });
 q.addEventListener('input', () => { if (!comp || q.value) suggest(); }); q.addEventListener('focus', () => { suggest(); if (q.value) setTimeout(() => q.select(), 0); });
 q.addEventListener('keydown', e => {
@@ -683,18 +709,22 @@ body.addEventListener('click', e => {
   if (d.go) { const s = parse(d.go); if (s?.t === 'e') remember(s.e.key); if (s) go(s); }
   else if ('more' in d) { b.parentNode.nextElementSibling.hidden = false; b.remove(); }
   else if (d.part) go({ t: 'r', k: d.part, i: null }, false);
+  else if (d.rt && groupOf(d.rt) === 'J') {
+    if (d.rt === 'J') { const full = ofGroup('J').every(r => onRoutes.has(r.k)); go({ t: 'r', k: 'J', i: null, none: full }, false); }
+    else if (onRoutes.has(d.rt)) { onRoutes.delete(d.rt); const k = [...onRoutes].pop(); go(k ? { t: 'r', k, i: null } : { t: 'r', k: 'J', i: null, none: 1 }, false); } else go({ t: 'r', k: d.rt, i: null }, false);
+  }
   else if (d.rt) { if (onRoutes.has(d.rt)) { onRoutes.delete(d.rt); const k = [...onRoutes].pop() || null; go({ t: 'r', k, i: null }, false); } else go({ t: 'r', k: d.rt, i: null }, false); fitList(routes.filter(r => onRoutes.has(r.k)).flatMap(r => r.stops), 7); }
   else if (d.st) { const [k, i] = d.st.split('.'); go({ t: 'r', k, i: +i }, now.i == null); }
 });
-foot.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.dataset.pt) return go({ t: 'r', k: b.dataset.pt, i: null }, false); if (b && now?.t === 'r' && now.i != null) { const r = routeOf(now.k), n = +b.dataset.step, x = r.g === 'E' ? byNo(r.stops[now.i].no + n, r.k) : r.stops[now.i + n] && { k: r.k, i: now.i + n }; if (x) go({ t: 'r', ...x }, false); } });
+foot.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.dataset.pt) { if (!onRoutes.has(b.dataset.pt)) onRoutes.delete(now.k); return go({ t: 'r', k: b.dataset.pt, i: null }, false); } if (b && now?.t === 'r' && now.i != null) { const r = routeOf(now.k), n = +b.dataset.step, x = r.g === 'E' ? byNo(r.stops[now.i].no + n, r.k) : r.stops[now.i + n] && { k: r.k, i: now.i + n }; if (x) go({ t: 'r', ...x }, false); } });
 $('#shut').addEventListener('click', leave); $('#back').addEventListener('click', () => history.back());
 for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => {
   const m = b.dataset.m; hideSug(); if (m === 'E') return go({ t: 'r', k: 'E', i: null }); if (m === 'J') return go({ t: 'r', k: now?.t === 'r' && groupOf(now.k) === 'J' && now.k ? now.k : 'j1', i: null }); if (m === 'R') return go({ t: 'r', k: now?.t === 'r' && groupOf(now.k) === 'P' && now.k ? now.k : '2', i: null });
   baseMode = m; if (now?.t === 'r' || focus) leave(); setMode(m); if (m !== 'all' && sel?.te && !(sel.te & (m === 'N' ? 1 : 2))) leave(); arrange(); toast({ all: '顏色是現在的國家', N: '顏色是羅馬的省；放大以色列，看得到加利利、撒馬利亞、猶太', O: '顏色是舊約時候的國；放大以色列，看得到各支派的地' }[m], 3600);
 });
-$('#zin').addEventListener('click', () => map.zoomIn({ duration: 250 })); $('#zout').addEventListener('click', () => map.zoomOut({ duration: 250 })); $('#home').addEventListener('click', () => { const p = inset(); map.fitBounds(HOME, { padding: p, duration: calm.matches ? 0 : 900 }); });
+$('#zin').addEventListener('click', () => map.zoomIn({ duration: 250 })); $('#zout').addEventListener('click', () => map.zoomOut({ duration: 250 })); $('#home').addEventListener('click', () => { moved = true; const p = inset(); map.fitBounds(HOME, { padding: p, duration: calm.matches ? 0 : 900 }); });
 const about = $('#about');
-$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">路</i></span><span>上面的<b>出埃及</b>、<b>耶穌</b>、<b>保羅</b>：一站一站看他們走過哪裡。也可以打一件事，例如<b>水變酒</b>、<b>登山寶訓</b>。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span>黑色的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed #9db0c4"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、出埃及、耶穌和保羅走的線，還有耶路撒冷那時候的城牆，都只是大概。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。有 ${places.length} 個地點，只有少數地名沒有收進來。點章節會打開 bible.com 的和合本修訂版，要有網路。</p><h3>資料來源</h3><p class="src">地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。耶路撒冷的舊城牆和汲淪溪：© OpenStreetMap 貢獻者（ODbL）。地圖程式：MapLibre GL JS。</p>`;
+$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">路</i></span><span>上面的<b>出埃及</b>、<b>耶穌</b>、<b>保羅</b>：一站一站看他們走過哪裡。也可以打一件事，例如<b>水變酒</b>、<b>登山寶訓</b>。</span></li><li><span class="mk"><i class="v">拉</i></span><span>下面的說明擋到地圖：往下拉就變短，往上拉就變長。拉到最短也不會關掉，按 ✕ 才會關。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span>黑色的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed #9db0c4"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、出埃及、耶穌和保羅走的線，還有耶路撒冷那時候的城牆，都只是大概。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。有 ${places.length} 個地點，只有少數地名沒有收進來。點章節會打開 bible.com 的和合本修訂版，要有網路。</p><h3>資料來源</h3><p class="src">地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。耶路撒冷的舊城牆和汲淪溪：© OpenStreetMap 貢獻者（ODbL）。地圖程式：MapLibre GL JS。</p>`;
 $('#help').addEventListener('click', () => { hideSug(); about.showModal(); }); $('#abx').addEventListener('click', () => about.close()); about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
 /* ------------------------------------------------------------------ start */
@@ -704,6 +734,7 @@ map.on('click', e => {
   if (onWay()) return; const s = { t: 'at', lo: e.lngLat.lng, la: e.lngLat.lat }; if (cardAt(s)) go(s); else if (now) leave();
 });
 if (matchMedia('(hover:hover)').matches) map.on('mousemove', e => map.getContainer().classList.toggle('point', !!under(e.point)));
+for (const k of ['dragstart', 'zoomstart']) map.on(k, e => { if (e.originalEvent) moved = true; });
 map.on('render', draw); map.on('move', later); map.on('moveend', () => { clearTimeout(timer); timer = 0; arrange(); });
 map.on('resize', () => { size(); measure(); arrange(); });
 const ready = Promise.race([Promise.all([document.fonts.load('700 16px "BM Serif"', '聖經地圖'), document.fonts.load('500 16px "BM Serif"', '希臘')]), new Promise(r => setTimeout(r, 2500))]);

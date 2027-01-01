@@ -84,11 +84,16 @@ a{color:var(--today)}
 #sheet{position:absolute;z-index:20;left:0;right:0;bottom:0;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 0 0 .5px rgba(28,60,70,.12),0 -4px 24px rgba(28,60,70,.13);display:flex;flex-direction:column;max-height:var(--sh,46vh);padding-bottom:var(--sb);transition:max-height .22s ease-out;overflow:hidden}
 #sheet.drag{transition:none}
 .grip{position:absolute;left:0;right:0;top:0;height:24px;display:grid;place-items:center;touch-action:none;cursor:ns-resize;z-index:3}
-.grip span{width:36px;height:4px;border-radius:2px;background:#d5cfc2;margin-top:-4px}
+.grip span{width:40px;height:5px;border-radius:2px;background:#d5cfc2;margin-top:-4px}
 #shut,#back{position:absolute;top:19px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;z-index:2;background:var(--soft);color:var(--sub)}
 #shut{right:14px}#back{left:14px}
 #shut .ic{width:14px;height:14px;stroke-width:2.4}#back .ic{width:16px;height:16px;stroke-width:2.4;margin-left:-2px}
 #body{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-top:18px;padding:0 20px 22px;flex:1 1 auto;min-height:0;scrollbar-width:thin;scrollbar-color:#d5cfc2 transparent}
+/* pulled down as far as it goes: one row of buttons, or the title, and the way to the next stop */
+#sheet.low #body{overflow:hidden;padding-bottom:0}
+#sheet.low .rts,#sheet.low .parts{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 30px 0 0;padding:1px 0 10px}
+#sheet.low .rts::before,#sheet.low .parts::before{display:none}
+#sheet.low .rts button,#sheet.low .parts button{flex:none}
 /* the name stays in sight while the rest of the card moves */
 .ttl{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;padding:2px 44px 6px 0;min-height:42px}
 #sheet.hasback .ttl{padding-left:44px}
