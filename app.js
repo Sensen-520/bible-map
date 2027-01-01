@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '1a331c83';
+const V = '7794bb80';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -242,7 +242,17 @@ function arrange() {
       const o = q.reduce((a, b) => Math.hypot(b[0] - x, b[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? b : a), w = Math.atan2(y - o[1] + .01, x - o[0]), ok = ([a, b]) => { const X = x + a, Y = y + b; return X - s.r > vx0 + 2 && X + s.r < VW - 2 && Y - 10 > vy0 + 2 && Y + 10 < vy1 - 2 && !q.some(o => Math.abs(o[0] - X) < o[2] + s.r + 3 && Math.abs(o[1] - Y) < 22); };
       const t = [s.push, ...[24, 34, 46].flatMap(d => [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, 3.1].map(a => [Math.cos(w + a) * (d + s.r - 9.5), Math.sin(w + a) * d]))].find(a => a && ok(a)); if (t) { s.push = t; [s.dx, s.dy] = t; s.tiny = false; }
     }
-    if (!s.tiny) { const X = x + s.dx, Y = y + s.dy; q.push([X, Y, s.r]); box.push(s.t ? [X - s.r - 1, Y - 10.5, X + s.r + 1, Y + 10.5] : [X - s.r - 1, Y - s.r - 1, X + s.r + 1, Y + s.r + 1]); stops.push(s); } } }
+    if (!s.tiny) { const X = x + s.dx, Y = y + s.dy; q.push([X, Y, s.r]); box.push(s.t ? [X - s.r - 1, Y - 10.5, X + s.r + 1, Y + 10.5, s] : [X - s.r - 1, Y - s.r - 1, X + s.r + 1, Y + s.r + 1, s]); stops.push(s); } } }
+  // names beside the stops of a journey
+  const write = () => {
+    named.length = 0; if (onWay()) for (const s of stops.sort((a, b) => b.w - a.w)) {
+      const [x, y] = spotOf(s), e = s.p, S = big(), v = s.now ? 'h' : 'f'; let ok = null;
+      const mk = (al, full) => sprite(`r|${s.n}|${e?.key || ''}|${v}|${al}|${full}|${S}`, full && e && e.sign ? [[s.n, 'name', (s.now ? 18 : 14.5) * S], [e.sign, 'sign', 11 * S]] : [[s.n, 'name', (s.now ? 18 : 14.5) * S]], al);
+      o2: for (const whole of !still ? [0] : s.now ? [1, 0] : [1]) for (const full of z > 6 || s.now ? [true, false] : [false]) for (const [sd, up] of NUDGE) { const a = mk(AL[sd], full), q = spot(sd, x, y, a.w, a.h, sd === 'B' || sd === 'T' ? Math.min(s.r, 9.5) : s.r), X = q[0], Y = q[1] + up; if (free(X - 3, Y - 1, a.w + 6, a.h + 2, s) && (!whole || inside(X, Y, a.w, a.h, x, y))) { ok = { X: X - x, Y: Y - y, a }; break o2; } }
+      if (!ok && s.now) { const a = mk('l', true); ok = { X: s.r + 3, Y: -a.h / 2, a }; } if (ok) { box.push([x + ok.X - 2, y + ok.Y, x + ok.X + ok.a.w + 2, y + ok.Y + ok.a.h]); named.push([s, ok]); }
+    }
+  };
+  if (mode === 'J') write(); // the towns come before the names of the regions
   for (const [it, x, y] of C) {
     const e = it.e, hi = sel === e, fo = focus?.has(e);
     if (it.k === 'dot' || it.k === 'town') {
@@ -254,20 +264,15 @@ function arrange() {
       if (ok) { it.side = ok.s; it.on = ok; box.push([x + ok.X - 2, y + ok.Y, x + ok.X + ok.a.w + 2, y + ok.Y + ok.a.h]); box.push([x - r - 1, y - r - 1, x + r + 1, y + r + 1]); }
       else if (fo) { dots++; it.on = { dot: 1 }; box.push([x - 3, y - 3, x + 3, y + 3]); } else it.on = null;
     } else {
+      if (it.k === 'area' && mode === 'J' && named.some(([s]) => s.n === e.n)) { it.on = null; continue; } // the same name already stands beside a number
       let ok = null; const kinds = it.k !== 'area' ? ['f'] : hi ? ['h', 'f', 'n'] : z < 5.6 ? ['n'] : ['f', 'n'];
       // a land that was asked for may move its name a little to find room
-      o3: for (const v of kinds) { const a = art(it, v, 'c'); for (const [dx, dy] of it.k !== 'area' ? SHIFT0 : fo ? SHIFT : z < 4.9 && !hi ? (it.on?.sh ? [it.on.sh, ...SHIFT1] : SHIFT1) : SHIFT0) { const X = x - a.w / 2 + dx * a.w, Y = y - a.h / 2 + dy * a.h; if (free(X - 7, Y - 4, a.w + 14, a.h + 8) && (hi || inside(X, Y, a.w, a.h))) { ok = { v, X: X - x, Y: Y - y, a, sh: dx || dy ? [dx, dy] : null }; break o3; } } }
+      o3: for (const v of kinds) { const a = art(it, v, 'c'); for (const [dx, dy] of it.k !== 'area' ? SHIFT0 : fo || mode === 'J' ? SHIFT : z < 4.9 && !hi ? (it.on?.sh ? [it.on.sh, ...SHIFT1] : SHIFT1) : SHIFT0) { const X = x - a.w / 2 + dx * a.w, Y = y - a.h / 2 + dy * a.h; if (free(X - 7, Y - 4, a.w + 14, a.h + 8) && (hi || inside(X, Y, a.w, a.h))) { ok = { v, X: X - x, Y: Y - y, a, sh: dx || dy ? [dx, dy] : null }; break o3; } } }
       if (!ok && hi) { const a = art(it, it.k === 'area' ? 'h' : 'f', 'c'); ok = { v: 'h', X: -a.w / 2, Y: -a.h / 2, a }; }
       it.on = ok; if (ok) box.push([x + ok.X - 3, y + ok.Y - 2, x + ok.X + ok.a.w + 3, y + ok.Y + ok.a.h + 2]);
     }
   }
-  // names beside the stops of a journey
-  named.length = 0; if (onWay()) for (const s of stops.sort((a, b) => b.w - a.w)) {
-    const [x, y] = spotOf(s), e = s.p, S = big(), v = s.now ? 'h' : 'f'; let ok = null;
-    const mk = (al, full) => sprite(`r|${s.n}|${e?.key || ''}|${v}|${al}|${full}|${S}`, full && e && e.sign ? [[s.n, 'name', (s.now ? 18 : 14.5) * S], [e.sign, 'sign', 11 * S]] : [[s.n, 'name', (s.now ? 18 : 14.5) * S]], al);
-    o2: for (const whole of !still ? [0] : s.now ? [1, 0] : [1]) for (const full of z > 6 || s.now ? [true, false] : [false]) for (const [sd, up] of NUDGE) { const a = mk(AL[sd], full), q = spot(sd, x, y, a.w, a.h, sd === 'B' || sd === 'T' ? Math.min(s.r, 9.5) : s.r), X = q[0], Y = q[1] + up; if (free(X - 3, Y - 1, a.w + 6, a.h + 2) && (!whole || inside(X, Y, a.w, a.h, x, y))) { ok = { X: X - x, Y: Y - y, a }; break o2; } }
-    if (!ok && s.now) { const a = mk('l', true); ok = { X: s.r + 3, Y: -a.h / 2, a }; } if (ok) { box.push([x + ok.X - 2, y + ok.Y, x + ok.X + ok.a.w + 2, y + ok.Y + ok.a.h]); named.push([s, ok]); }
-  }
+  if (mode !== 'J') write();
   map.triggerRepaint();
 }
 const named = [], spotOf = s => [MX(s.lo) * K.kx + K.x + (s.dx || 0), MY(s.la) * K.ky + K.y + (s.dy || 0)];
@@ -498,7 +503,7 @@ const SHORTJ = { j1: '出生', j3: '加利利' };
 function cardJesus(s) {
   const r = routeOf(s.k), b = (k, n, c) => `<button type="button" data-part="${k}" aria-pressed="${s.k === k}" style="--c:${c}"><i></i>${n}</button>`;
   const top = `<div class="rts" role="group" aria-label="選一段來看">${b('J', '全部', '#1c5563')}${ofGroup('J').map(r => b(r.k, SHORTJ[r.k] || r.n, r.col)).join('')}</div>`;
-  if (r) return `${top}<div class="ttl big"><h2>${r.n}</h2><span class="ex">${esc(r.ref)}</span></div><p class="note">${esc(r.about)}。${!r.legs.some(l => l.length) ? '' : r.k === 'j6' ? '咖啡色的線是那時候的城牆，藍色的虛線是現在的舊城牆，都只是大概。' : dotted(r) ? '線只是大概的路；點點的線，是不知道走哪裡的路。' : '線只是大概的路。'}</p>${stopList(r)}`;
+  if (r) return `${top}<div class="ttl big"><h2>${r.n}</h2><span class="ex">${esc(r.ref)}</span></div><p class="note">${esc(r.about)}。${!r.legs.some(l => l.length) ? '' : r.k === 'j6' ? '咖啡色是那時候的城牆，藍色虛線是現在的舊城牆，都只是大概。' : dotted(r) ? '點點的線，是不知道走哪裡的路。' : '線只是大概的路。'}</p>${stopList(r)}`;
   return `${top}<div class="ttl big"><h2>耶穌走過的地方</h2></div><p class="note">四本福音書寫的事和先後不完全一樣，這裡把四本合起來排；地點或先後不確定的，卡片上會寫。</p>${wholeList('J')}`;
 }
 function cardExodus(s) {
