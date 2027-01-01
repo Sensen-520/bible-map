@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '06c138bc';
+const V = 'd64df8db';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -40,9 +40,11 @@ const waters = db.w.map(r => { const p = r[3] && E.get('p=' + r[3]); return p ? 
 const routes = db.r.map(([k, n, ref, col, about, stops, legs, g = 'P', off = 0]) => ({ k, n, ref, col, about, g, off, stops: stops.map(([id, nm, v, tx, lo, la, note = '', h = ''], i) => { const p = id && E.get(id.includes('=') ? id : 'p=' + id); return { i, no: i + 1 + off, sn: i + 1 + (g === 'E' ? off : 0), p, n: nm || p.n, v, tx, note, h, own: lo != null, lo: lo ?? p.lo, la: la ?? p.la }; }), legs: legs.map(L => L.map(([t, c]) => ({ t, c: line(c) }))) }));
 /** kilometres of a journey: measured along a line that is itself only roughly right, so never to the last kilometre */
 const farText = d => d < .95 ? `${Math.max(1, Math.round(d * 10)) * 100} 公尺` : `${(d < 20 ? Math.round(d) : d < 100 ? Math.round(d / 5) * 5 : d < 1000 ? Math.round(d / 10) * 10 : Math.round(d / 100) * 100).toLocaleString('en')} 公里`;
-for (const r of routes) r.km = r.legs.map(L => {
+for (const r of routes) r.km = r.legs.map((L, n) => {
   if (!L.length) return null; const c = L.flatMap(p => p.c), ts = new Set(L.map(p => p.t)), a = c[0], z = c[c.length - 1], un = ts.has('u'); let d = 0; if (un) d = dist(...a, ...z); else for (const p of L) for (let i = 1; i < p.c.length; i++) d += dist(...p.c[i - 1], ...p.c[i]);
-  return { d, un, sea: ts.size === 1 && ts.has('s'), some: ts.size > 1 && ts.has('s'), say: (un ? '直線約 ' : '約 ') + farText(d) };
+  // once the line sets out from somewhere else than the stop before
+  const q = r.stops[n], beg = dist(q.lo, q.la, ...a) > 1.5 ? r.stops.find(t => dist(t.lo, t.la, ...a) < 1) : null;
+  return { d, un, beg, sea: ts.size === 1 && ts.has('s'), some: ts.size > 1 && ts.has('s'), say: (un ? '直線約 ' : '約 ') + farText(d) };
 });
 const MAIN = new Map([[12, 9], [5, 8], [15, 7], [18, 7], [1, 6], [29, 5], [26, 4], [19, 3], [14, 1]]); // the stops to name first when there is little room
 const ofGroup = g => routes.filter(r => r.g === g), LAST = Object.fromEntries(['E', 'J'].map(g => [g, Math.max(...ofGroup(g).flatMap(r => r.stops.map(t => t.no)))])), LASTNO = LAST.E;
@@ -51,7 +53,7 @@ const byNo = (no, k, g = 'E') => { const l = ofGroup(g).flatMap(r => r.stops.fil
 /** the way that leads to a stop: where it comes from, its line and its length; the first stop of a later part of the Exodus is the last one of the part before */
 function wayTo(r, i) {
   if (!i && r.g === 'E' && r.stops[0].no > 1) { const x = ofGroup('E').find(q => q !== r && q.stops.some(t => t.i && t.no === r.stops[0].no)); if (x) return wayTo(x, x.stops.find(t => t.no === r.stops[0].no).i); }
-  const k = i ? r.km[i - 1] : null; return k ? { ...k, r, i, from: r.stops[i - 1], L: r.legs[i - 1] } : null;
+  const k = i ? r.km[i - 1] : null; return k ? { ...k, r, i, from: k.beg || r.stops[i - 1], L: r.legs[i - 1] } : null;
 }
 /** how long a whole part is */
 const sumText = r => { if (r.k === 'c') return '聖經沒有寫在曠野一共走了多少公里'; const d = r.km.reduce((a, k) => a + (k ? k.d : 0), 0); return d ? `${r.g === 'P' ? '全程' : '這一段一共'}約 <b>${farText(d)}</b>` : ''; };
@@ -61,6 +63,18 @@ const IMPJ = { jerusalem: 9, 'bethlehem-1': 8, capernaum: 8, nazareth: 7, golgot
 const camps = db.camps.map(([id, n]) => { const p = E.get('p=' + id); return { p, n: n || p.n }; });
 // a land that is the same as one of today's countries shares one card with it
 for (const a of areas) if (a.poly.startsWith('countries:')) { const c = lands.find(c => c.poly === a.poly); if (c) { c.a = a; a.c = c; } }
+/** people: who they were, and the places that belong to them. They only come onto the map when somebody asks for one */
+const KINDP = { 家: '家鄉', 住: '住過', 事: '大事', 終: '過世', 葬: '安葬' }, KORD = '家住終葬事';
+const people = (() => {
+  const n = new Map(), P = db.m.map(([id, show, v, who, ref, rows, , way], i) => {
+    const c = (n.get(id) || 0) + 1; n.set(id, c); const alt = v ? v.split('|') : [];
+    return put({ key: `m=${id}${c > 1 ? '.' + c : ''}`, t: 'm', id, n: show || id, v: alt.filter(x => x[0] !== '~'), alt: alt.map(x => x.replace('~', '')), who, ref, way, i, rows: rows.map(([k, p, r, tx, lo, la], j) => { const e = p ? E.get(p) : null; return { j, k: k[0], w: k.split(':')[1] || KINDP[k[0]], e: e?.c?.t === 'c' ? e.c : e, ref: r, tx, lo, la }; }) });
+  });
+  P.forEach((p, i) => p.rel = db.m[i][6].map(([j, w]) => [P[j], w])); return P;
+})();
+/** one spot of a sea or a river in somebody's story: only on the map while that person is on the card */
+const spots = new Map(); for (const p of people) for (const r of p.rows) if (r.lo != null) { const k = `x=${r.lo},${r.la}`; if (!spots.has(k)) spots.set(k, { key: k, t: 'p', k: 'c', id: '', n: r.e.n, v: [], lo: r.lo, la: r.la, c: 3, te: 3, rank: 300, z: 99, sign: '', today: '', co: '', ev: [], vs: [], of: r.e }); r.at = spots.get(k); }
+const peopleAt = new Map(); for (const p of people) for (const r of p.rows) if (r.e) { if (!peopleAt.has(r.e)) peopleAt.set(r.e, new Map()); const m = peopleAt.get(r.e); m.has(p) ? m.get(p).push(r) : m.set(p, [r]); }
 const ONLY_OLD = new Set(['isr', 'jda', 'can', 'riv', 'shi', 'chal', 'mes', ...areas.filter(a => /^t\d/.test(a.id)).map(a => a.id)]);
 const JER = E.get('p=jerusalem');
 
@@ -142,10 +156,10 @@ const style = {
     { id: 'hov-fill', type: 'fill', source: 'hov', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['case', ['has', 'soft'], 'rgba(245,138,42,.3)', '#f58a2a'], 'fill-opacity': .45, 'fill-opacity-transition': { duration: 0 } } },
     { id: 'hov-line', type: 'line', source: 'hov', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['case', ['has', 'soft'], 'rgba(223,79,34,.6)', '#df4f22'], 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 5, ['has', 'soft'], 1.5, 2.4], 'line-opacity': .95, 'line-opacity-transition': { duration: 0 } } },
     { id: 'sel-line', type: 'line', source: 'sel', filter: ['!', ['has', 'small']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': RED, 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 3.4, ['has', 'many'], 1, 1.5], 'line-opacity': ['case', ['has', 'many'], .6, .85] } },
-    { id: 'way0', type: 'line', source: 'way', filter: ['!=', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': PAPER, 'line-opacity': .9, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3.6, 7, ['*', 6, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
-    { id: 'way', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'l'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.7, 7, ['*', 3, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
-    { id: 'waysea', type: 'line', source: 'way', filter: ['==', ['get', 't'], 's'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.7, 7, ['*', 2.8, ['get', 'w']]], 'line-dasharray': [2.6, 1.7], 'line-offset': ['get', 'o'] } }
-    ,{ id: 'waydot', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 2.2, 7, ['*', 3.8, ['get', 'w']]], 'line-dasharray': [.01, 2], 'line-offset': ['get', 'o'] } }
+    { id: 'way0', type: 'line', source: 'way', filter: ['!=', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': PAPER, 'line-opacity': ['case', ['has', 'f'], .3, .9], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3.6, 7, ['*', 6, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
+    { id: 'way', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'l'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['case', ['has', 'f'], .2, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['*', 1.7, ['get', 'w']], 7, ['*', 3, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
+    { id: 'waysea', type: 'line', source: 'way', filter: ['==', ['get', 't'], 's'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['case', ['has', 'f'], .22, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['*', 1.7, ['get', 'w']], 7, ['*', 2.8, ['get', 'w']]], 'line-dasharray': [2.6, 1.7], 'line-offset': ['get', 'o'] } }
+    ,{ id: 'waydot', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['case', ['has', 'f'], .25, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['*', 2.2, ['get', 'w']], 7, ['*', 3.8, ['get', 'w']]], 'line-dasharray': [.01, 2], 'line-offset': ['get', 'o'] } }
   ]
 };
 const HOME = wide.matches ? [[17.5, 26.6], [48.8, 42.4]] : [[21.6, 25.5], [46.2, 42.5]];
@@ -182,6 +196,7 @@ let whole_ = false; // a whole book: many places at once
 let R = 1, mode = 'all', sel = null, focus = null, onRoutes = new Set(), cur = null;
 const items = [];
 for (const e of places) if (e.lo != null && !e.sea) items.push({ k: 'dot', e, x: MX(e.lo), y: MY(e.la) });
+for (const e of spots.values()) items.push({ k: 'dot', e, x: MX(e.lo), y: MY(e.la) });
 for (const e of areas) items.push({ k: 'area', e, x: MX(e.lo), y: MY(e.la) });
 for (const e of lands) items.push({ k: 'sign', e, x: MX(e.lo), y: MY(e.la) });
 for (const e of waters) e.sea.forEach(([lo, la, a, b], i) => items.push({ k: 'sea', e, i, z0: a, z1: b, x: MX(lo), y: MY(la) }));
@@ -238,7 +253,7 @@ const SHIFT0 = [[0, 0]], SHIFT1 = [[0, 0], [0, .52], [0, -.52], [0, .9]], SHIFT 
 let ZM = 4, K = null; // from the world to the screen
 function lens() { const a = map.project([0, 20]), b = map.project([40, 50]), kx = (b.x - a.x) / (MX(40) - MX(0)), ky = (b.y - a.y) / (MY(50) - MY(20)); K = { kx, ky, x: a.x - MX(0) * kx, y: a.y - MY(20) * ky }; }
 function allowed(it, z) {
-  const e = it.e; if (sel && sel === e) return it.k !== 'sea' || (z >= it.z0 && z <= it.z1 + 2) || it.i === 0;
+  const e = it.e; if (e.of) return !!focus?.has(e); if (sel && sel === e) return it.k !== 'sea' || (z >= it.z0 && z <= it.z1 + 2) || it.i === 0;
   if (it.k === 'sea') return z >= it.z0 && z <= it.z1;
   if (it.k === 'note') return z > 12.5 && (!it.ms || it.ms.includes(mode)) && !(mode === 'E' || mode === 'O');
   // far away only the countries where something of the Bible happened; a land with the same name takes over from closer by
@@ -273,7 +288,7 @@ function arrange() {
   // well-known towns keep their dot free, so that the name of a neighbour does not hide them
   for (const [it, x, y] of C) if (it.k === 'dot') { if (focus?.has(it.e)) { if (!whole_ || (focus.size < 16 && free(x - 2, y - 2, 4, 4, it.e))) box.push([x - 7, y - 7, x + 7, y + 7, it.e]); /* in a book with many places the names come first */ } else if (it.e.rank < 70) box.push([x - 4, y - 4, x + 4, y + 4, it.e, 1]); }
   // journeys: the numbers are always there, so names make room for them
-  const stops = []; if (onWay()) { const q = []; for (const s of [...marks()].sort((a, b) => !!b.now - !!a.now || (b.imp || 0) - (a.imp || 0) || a.ix - b.ix)) { s.dx = s.dy = 0; const [x, y] = spotOf(s); s.tiny = !s.now && q.some(o => s.t || !allJ() ? Math.abs(o[0] - x) < o[2] + s.r + 1 && Math.abs(o[1] - y) < 19 : Math.hypot(o[0] - x, o[1] - y) < 9.5);
+  const stops = []; if (onWay()) { const q = []; for (const s of [...marks()].sort((a, b) => !!b.now - !!a.now || !!b.end - !!a.end || (b.imp || 0) - (a.imp || 0) || a.ix - b.ix)) { s.dx = s.dy = 0; const [x, y] = spotOf(s); s.tiny = !s.now && q.some(o => s.t || !allJ() ? Math.abs(o[0] - x) < o[2] + s.r + 1 && Math.abs(o[1] - y) < 19 : Math.hypot(o[0] - x, o[1] - y) < 9.5);
     // no room for the number: push it aside, with a thin line to its place
     if (s.tiny && s.t && (mode === 'J' || (mode === 'E' && s.imp > 5)) && x > vx0 && x < VW && y > vy0 && y < vy1) {
       const o = q.reduce((a, b) => Math.hypot(b[0] - x, b[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? b : a), w = Math.atan2(y - o[1] + .01, x - o[0]), ok = ([a, b]) => { const X = x + a, Y = y + b; return X - s.r > vx0 + 2 && X + s.r < VW - 2 && Y - 10 > vy0 + 2 && Y + 10 < vy1 - 2 && !q.some(o => Math.abs(o[0] - X) < o[2] + s.r + 3 && Math.abs(o[1] - Y) < 22); };
@@ -299,6 +314,10 @@ function arrange() {
     }
   };
   if (mode === 'J') write(); // the towns come before the names of the regions
+  pill = null; const pillAt = (it, x, y) => {
+    const o = it.on, w = 44, h = 22, r = it.k === 'dot' || it.k === 'town' ? (sel === it.e ? 13 : 10) : 0, L = o.a && [x + o.X, y + o.Y, o.a.w, o.a.h], c = r ? [[x - r - 3 - w, y - h / 2], [x + r + 3, y - h / 2], [x - w / 2, y - r - 2 - h], [x - w / 2, y + r + 2]] : []; if (L) c.push([L[0] + L[2] + 6, L[1] + (L[3] - h) / 2], [L[0] - 6 - w, L[1] + (L[3] - h) / 2], [L[0] + (L[2] - w) / 2, L[1] - h - 2], [L[0] + (L[2] - w) / 2, L[1] + L[3] + 2]);
+    const q = c.find(([X, Y]) => free(X - 1, Y - 1, w + 2, h + 2, it.e) && inside(X, Y, w, h, x, y)); if (q) { pill = { x: it.x, y: it.y, dx: q[0] - x, dy: q[1] - y, w, h }; box.push([q[0] - 2, q[1] - 2, q[0] + w + 2, q[1] + h + 2]); }
+  };
   for (const [it, x, y] of C) {
     const e = it.e, hi = sel === e, fo = focus?.has(e);
     if (it.k === 'dot' || it.k === 'town') {
@@ -306,7 +325,7 @@ function arrange() {
       const r = it.k === 'town' ? 3.5 : hi ? 9 : all ? rad(it) + 2 : fo ? 6.5 : 5, gx = all ? 6 : 5, gy = all ? 3 : 2, kinds = it.k === 'town' ? ['n'] : hi ? ['h', 'hn'] : fo ? ['f', 'n'] : e.sign && z >= (/^近|旁邊$|^湖|附近$/.test(e.sign) ? 8.7 : 6.1) ? ['f', 'n'] : ['n']; let ok = null;
       if (!hi && !fo && !free(x - r, y - r, r * 2, r * 2, e, 1)) { it.on = null; continue; }
       const order = it.side ? [it.side, ...SIDES.filter(s => s !== it.side)] : SIDES;
-      outer: for (const whole of !still ? [0] : hi || (fo && !all) ? [1, 0] : [1]) for (const v of kinds) for (const s of order) { const a = art(it, v, AL[s]), [X, Y] = spot(s, x, y, a.w, a.h, e.k === 'v' || e.k === 'r' ? 0 : r); if (free(X - gx, Y - gy, a.w + gx * 2, a.h + gy * 2, e) && (!whole || inside(X, Y, a.w, a.h, x, y))) { ok = { v, s, X: X - x, Y: Y - y, a }; break outer; } }
+      outer: for (const [whole, tight] of !still ? [[0, 0]] : hi || (fo && !all) ? [[1, 0], [1, 1], [0, 0]] : [[1, 0]]) for (const v of kinds) for (const s of order) { const a = art(it, v, AL[s]), [X, Y] = spot(s, x, y, a.w, a.h, e.k === 'v' || e.k === 'r' ? 0 : r), mx = tight ? -2 : gx, my = tight ? -2 : gy; if (free(X - mx, Y - my, a.w + mx * 2, a.h + my * 2, e) && (!whole || inside(X, Y, a.w, a.h, x, y))) { ok = { v, s, X: X - x, Y: Y - y, a }; break outer; } }
       if (!ok && hi) { const a = art(it, 'h', 'l'); ok = { v: 'h', s: 'R', X: 13, Y: -a.h / 2, a }; }
       if (ok) { it.side = ok.s; it.on = ok; box.push([x + ok.X - 2, y + ok.Y, x + ok.X + ok.a.w + 2, y + ok.Y + ok.a.h]); box.push([x - r - 1, y - r - 1, x + r + 1, y + r + 1]); }
       else if (fo) { dots++; it.on = { dot: 1 }; box.push([x - 3, y - 3, x + 3, y + 3]); } else it.on = null;
@@ -318,11 +337,12 @@ function arrange() {
       if (!ok && hi) { const a = art(it, it.k === 'area' ? 'h' : 'f', 'c'); ok = { v: 'h', X: -a.w / 2, Y: -a.h / 2, a }; }
       it.on = ok; if (ok) box.push([x + ok.X - 3, y + ok.Y - 2, x + ok.X + ok.a.w + 3, y + ok.Y + ok.a.h + 2]);
     }
+    if (e === home_ && it.on && !pill) pillAt(it, x, y);
   }
   if (mode !== 'J') write();
   map.triggerRepaint();
 }
-let lengths = true;
+let lengths = true, pill = null;
 let tag = null, tagAt = null; // the length written on the line, and the place on the line where it stood last
 const named = [], spotOf = s => [MX(s.lo) * K.kx + K.x + (s.dx || 0), MY(s.la) * K.ky + K.y + (s.dy || 0)];
 /** the stops to draw: one mark for each spot, with all its numbers */
@@ -330,8 +350,9 @@ let markCache = null;
 function marks() {
   const key = [...onRoutes].join() + '|' + (cur ? cur.r.k + cur.i : ''); if (markCache?.key === key) return markCache.l;
   const m = new Map(); for (const r of routes) if (onRoutes.has(r.k)) for (const s of r.stops) { const k = s.lo.toFixed(3) + s.la.toFixed(3); if (!m.has(k)) m.set(k, { lo: s.lo, la: s.la, p: s.p, n: s.n.replace(/的對面$/, ''), no: [], cols: [], w: 0, r: 9.5, ix: s.no, first: [r, s.i] }); const q = m.get(k); if (!q.no.includes(s.sn)) q.no.push(s.sn); if (r.g === 'E') q.imp = Math.max(q.imp || 0, MAIN.get(s.no) || 0); if (r.g === 'J') q.imp = Math.max(q.imp || 0, IMPJ[s.p?.id] || 0); if (!q.cols.includes(r.col)) q.cols.push(r.col); if (cur && cur.r === r && cur.r.stops[cur.i].lo === s.lo && cur.r.stops[cur.i].la === s.la) { q.now = true; q.n = cur.r.stops[cur.i].n.replace(/的對面$/, ''); } }
+  const from = cur && wayTo(cur.r, cur.i)?.from; if (from) for (const q of m.values()) if (q.lo === from.lo && q.la === from.la) q.end = true;
   const one = onRoutes.size === 1 || mode === 'E', l = [...m.values()]; if (allJ()) for (const q of l) if (q.cols.length > 3) q.cols = ['#1c5563']; meas.font = `700 11.5px ${SANS}`;
-  for (const q of l) { q.t = one ? q.no.join('·') : ''; q.r = one ? Math.max(9.5, meas.measureText(q.t).width / 2 + 5) : 5; q.w = (q.now ? 1e5 : 0) + (q.imp || 0) * 1e3 + (q.p ? 1000 - (q.p.rank ?? 500) : 0); }
+  for (const q of l) { q.t = one ? q.no.join('·') : ''; q.r = one ? Math.max(9.5, meas.measureText(q.t).width / 2 + 5) : 5; q.w = (q.now ? 1e5 : q.end ? 5e4 : 0) + (q.imp || 0) * 1e3 + (q.p ? 1000 - (q.p.rank ?? 500) : 0); }
   markCache = { key, l }; return l;
 }
 let last = 0;
@@ -345,36 +366,37 @@ function draw() {
   top.sort((a, b) => (sel === a.e) - (sel === b.e) || b.w - a.w); if (flashing) { const t = now - flashAt; if (t > FLASH) dark(); else { busy = true; if (t > 0) pulse(top, t); } }
   for (const it of top.slice().reverse()) one(it, 1); for (const it of top) one(it, 2); // all dots first, so that none of them covers a name
   if (onWay()) {
-    const l = [...marks()]; for (const s of l) if (s.dx || s.dy) leader(s);
-    for (const s of l.sort((a, b) => !!b.tiny - !!a.tiny)) { const [x, y] = spotOf(s); if (x < -40 || x > VW + 40 || y < -40 || y > VH + 40) continue; badge(s, x, y); }
+    const one = stretch(), al = s => one && !s.now && !s.end ? .36 : 1, l = [...marks()]; for (const s of l) if (s.dx || s.dy) leader(s, al(s));
+    for (const s of l.sort((a, b) => (one ? al(a) - al(b) : 0) || !!b.tiny - !!a.tiny)) { const [x, y] = spotOf(s); if (x < -40 || x > VW + 40 || y < -40 || y > VH + 40) continue; badge(s, x, y, al(s)); }
     if (tag) { const x = tag.x * K.kx + K.x, y = tag.y * K.ky + K.y; cx.globalAlpha = 1; rr(cx, x - tag.hw - 1.6, y - 13.6, tag.hw * 2 + 3.2, 27.2, 13.6); cx.fillStyle = PAPER; cx.fill(); rr(cx, x - tag.hw, y - 12, tag.hw * 2, 24, 12); cx.fillStyle = '#fff'; cx.fill(); cx.strokeStyle = tag.c; cx.lineWidth = 1.5; cx.stroke(); cx.fillStyle = tag.c; cx.font = `700 13px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(tag.t, x, y + .8); cx.textAlign = 'left'; }
-    for (const [s, o] of named) { if (hov?.s === s) continue; const [x, y] = spotOf(s); cx.drawImage(o.a.c, x + o.X - o.a.P, y + o.Y - o.a.P, o.a.c.width / R, o.a.c.height / R); }
+    for (const [s, o] of named) { if (hov?.s === s) continue; const [x, y] = spotOf(s); cx.globalAlpha = al(s) < 1 ? .42 : 1; cx.drawImage(o.a.c, x + o.X - o.a.P, y + o.Y - o.a.P, o.a.c.width / R, o.a.c.height / R); }
   }
+  if (pill) { const x = pill.x * K.kx + K.x + pill.dx, y = pill.y * K.ky + K.y + pill.dy; cx.globalAlpha = 1; rr(cx, x - 2, y - 2, pill.w + 4, pill.h + 4, 12); cx.fillStyle = PAPER; cx.fill(); rr(cx, x, y, pill.w, pill.h, 10); cx.fillStyle = RED; cx.fill(); cx.fillStyle = '#fff'; cx.font = `700 13px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('家鄉', x + pill.w / 2, y + pill.h / 2 + .8); cx.textAlign = 'left'; }
   if (sel?.t === 'at') pin(MX(sel.lo) * K.kx + K.x, MY(sel.la) * K.ky + K.y);
-  if (hov) { const t = now - hovAt; spotlight(calm.matches || t > 4400 ? 0 : t); if (t < 4400 && !calm.matches) busy = true; }
+  if (hov) { const t = now - hovAt; spotlight(calm.matches || t > 4400 ? 0 : t, hov); if (t < 4400 && !calm.matches) busy = true; }
   cx.globalAlpha = 1; if (busy) map.triggerRepaint();
 }
 /** three waves of light round everything that was asked for */
 function pulse(top, t) {
   const v = calm.matches ? .85 : Math.sin(t / 1000 * Math.PI) ** 2, p = calm.matches ? .35 : t / 1000 % 1; light(v);
   for (const it of top) {
-    const o = it.on; if (!o) continue; const x = it.x * K.kx + K.x, y = it.y * K.ky + K.y; if (x < -60 || x > VW + 60 || y < -60 || y > VH + 60) continue;
+    const o = it.on; if (!o || (sel && sel !== it.e)) continue; const x = it.x * K.kx + K.x, y = it.y * K.ky + K.y; if (x < -60 || x > VW + 60 || y < -60 || y > VH + 60) continue;
     if (it.k === 'dot' || it.k === 'town') { const r = whole_ ? rad(it) : 5, R0 = r * 2.6 + 9 + 9 * v; cx.globalAlpha = .35 + .65 * v; cx.drawImage(shine, x - R0, y - R0, R0 * 2, R0 * 2); cx.globalAlpha = (1 - p) * .95; cx.beginPath(); cx.arc(x, y, r + 3 + 17 * p, 0, 7); cx.strokeStyle = '#e2491f'; cx.lineWidth = 2.6 * (1 - p) + .6; cx.stroke(); }
     else if (o.a) { const w = o.a.w * .62 + 16, h = o.a.h * .9 + 12; cx.globalAlpha = .9 * v; cx.drawImage(shine, x + o.X + o.a.w / 2 - w, y + o.Y + o.a.h / 2 - h, w * 2, h * 2); }
   }
   cx.globalAlpha = 1;
 }
 /** the place the mouse points at in the card: light, a ring and its name; outside the picture, an arrow at the edge */
-function spotlight(ms) {
-  const x = MX(hov.lo) * K.kx + K.x, y = MY(hov.la) * K.ky + K.y, x0 = wide.matches ? 402 : 0, x1 = VW - 68, y0 = wide.matches ? 0 : topEnd(), y1 = VH - cover, v = .78 + .22 * Math.cos(ms / 1100 * 6.283), S = big();
-  const a = sprite(`hov|${hov.n}|${hov.sg}|${hov.land ? 1 : 0}|${S}`, [[hov.n, hov.land ? 'asked' : 'name', 20 * S], ...(hov.sg ? [[hov.sg, 'sign', 12.5 * S]] : [])], 'l');
+function spotlight(ms, h, lit = true) {
+  const x = MX(h.lo) * K.kx + K.x, y = MY(h.la) * K.ky + K.y, x0 = wide.matches ? 402 : 0, x1 = VW - 68, y0 = wide.matches ? 0 : topEnd(), y1 = VH - cover, v = .78 + .22 * Math.cos(ms / 1100 * 6.283), S = big();
+  const a = sprite(`hov|${h.n}|${h.sg}|${h.land ? 1 : 0}|${S}`, [[h.n, h.land ? 'asked' : 'name', 20 * S], ...(h.sg ? [[h.sg, 'sign', 12.5 * S]] : [])], 'l');
   if (x > x0 + 6 && x < VW - 6 && y > y0 + 6 && y < y1 - 6) {
-    const q = hov.land ? 62 : 40; cx.globalAlpha = v; cx.drawImage(shine, x - q, y - q, q * 2, q * 2); cx.globalAlpha = 1;
-    if (!hov.land) { cx.beginPath(); cx.arc(x, y, 12.5, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 6; cx.stroke(); cx.strokeStyle = '#e2491f'; cx.lineWidth = 3; cx.stroke(); cx.beginPath(); cx.arc(x, y, 6, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = RED; cx.fill(); }
-    const X = hov.land ? Math.max(x0 + 4, Math.min(VW - a.w - 4, x - a.w / 2)) : x + 20 + a.w < VW - 4 ? x + 20 : x - 20 - a.w, Y = Math.max(y0 + 2, Math.min(y1 - a.h - 2, y - a.h / 2)); rr(cx, X - 6, Y - 3, a.w + 12, a.h + 6, 9); cx.fillStyle = 'rgba(255,253,248,.9)'; cx.fill(); word({ a, X: 0, Y: 0 }, X, Y); return;
+    const q = h.land ? 62 : 40; if (lit) { cx.globalAlpha = v; cx.drawImage(shine, x - q, y - q, q * 2, q * 2); cx.globalAlpha = 1; }
+    if (!h.land) { cx.beginPath(); cx.arc(x, y, 12.5, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 6; cx.stroke(); cx.strokeStyle = '#e2491f'; cx.lineWidth = 3; cx.stroke(); cx.beginPath(); cx.arc(x, y, 6, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = RED; cx.fill(); }
+    const X = h.land ? Math.max(x0 + 4, Math.min(VW - a.w - 4, x - a.w / 2)) : x + 20 + a.w < VW - 4 ? x + 20 : x - 20 - a.w, Y = Math.max(y0 + 2, Math.min(y1 - a.h - 2, y - a.h / 2)); rr(cx, X - 6, Y - 3, a.w + 12, a.h + 6, 9); cx.fillStyle = 'rgba(255,253,248,.9)'; cx.fill(); word({ a, X: 0, Y: 0 }, X, Y); return;
   }
-  const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, t = Math.atan2(y - cym, x - cxm), w = a.w + 40, h = a.h + 8, hx = (x1 - x0) / 2 - w / 2 - 6, hy = (y1 - y0) / 2 - h / 2 - 10, f = Math.min(hx / Math.max(1e-6, Math.abs(Math.cos(t))), hy / Math.max(1e-6, Math.abs(Math.sin(t)))), X = cxm + Math.cos(t) * f, Y = cym + Math.sin(t) * f;
-  cx.globalAlpha = 1; rr(cx, X - w / 2, Y - h / 2, w, h, 12); cx.fillStyle = PAPER; cx.fill(); cx.strokeStyle = '#e2491f'; cx.lineWidth = 2.2; cx.stroke(); const R_ = Math.cos(t) > 0; word({ a, X: 0, Y: 0 }, X - w / 2 + (R_ ? 10 : 30), Y - a.h / 2);
+  const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, t = Math.atan2(y - cym, x - cxm), w = a.w + 40, H = a.h + 8, hx = (x1 - x0) / 2 - w / 2 - 6, hy = (y1 - y0) / 2 - H / 2 - 10, f = Math.min(hx / Math.max(1e-6, Math.abs(Math.cos(t))), hy / Math.max(1e-6, Math.abs(Math.sin(t)))), X = cxm + Math.cos(t) * f, Y = cym + Math.sin(t) * f;
+  cx.globalAlpha = 1; rr(cx, X - w / 2, Y - H / 2, w, H, 12); cx.fillStyle = PAPER; cx.fill(); cx.strokeStyle = '#e2491f'; cx.lineWidth = 2.2; cx.stroke(); const R_ = Math.cos(t) > 0; word({ a, X: 0, Y: 0 }, X - w / 2 + (R_ ? 10 : 30), Y - a.h / 2);
   cx.save(); cx.translate(R_ ? X + w / 2 - 17 : X - w / 2 + 17, Y); cx.rotate(t); cx.beginPath(); cx.moveTo(-6, -7); cx.lineTo(8, 0); cx.lineTo(-6, 7); cx.closePath(); cx.fillStyle = '#e2491f'; cx.fill(); cx.restore();
 }
 /** draw one name with its dot; part 1: only the dot, part 2: only the name */
@@ -393,12 +415,12 @@ function mark(e, x, y, lv, big = 0) {
   if (lv === 1 && unsure(e)) { const h = (r - 1.9) / r; cx.save(); cx.translate(x, y); cx.scale(h, h); cx.translate(-x, -y); cx.beginPath(); if (e.k === 'm') { const s = r * 1.15; cx.moveTo(x, y - s); cx.lineTo(x + s, y + s * .72); cx.lineTo(x - s, y + s * .72); cx.closePath(); } else cx.arc(x, y, r, 0, 7); cx.fillStyle = PAPER; cx.fill(); cx.restore(); }
 }
 function pin(x, y) { cx.globalAlpha = 1; cx.beginPath(); cx.arc(x, y, 8, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 5; cx.stroke(); cx.strokeStyle = RED; cx.lineWidth = 2; cx.stroke(); cx.beginPath(); cx.arc(x, y, 2.4, 0, 7); cx.fillStyle = RED; cx.fill(); }
-function leader(s) {
-  const [x, y] = spotOf(s), a = x - s.dx, b = y - s.dy; cx.globalAlpha = 1; for (const [w, c] of [[3.4, PAPER], [1.4, s.cols[0]]]) { cx.beginPath(); cx.moveTo(a, b); cx.lineTo(x, y); cx.strokeStyle = c; cx.lineWidth = w; cx.stroke(); }
+function leader(s, al = 1) {
+  const [x, y] = spotOf(s), a = x - s.dx, b = y - s.dy; cx.globalAlpha = al; for (const [w, c] of [[3.4, PAPER], [1.4, s.cols[0]]]) { cx.beginPath(); cx.moveTo(a, b); cx.lineTo(x, y); cx.strokeStyle = c; cx.lineWidth = w; cx.stroke(); }
   cx.beginPath(); cx.arc(a, b, 3, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 2.4; cx.stroke(); cx.fillStyle = s.cols[0]; cx.fill();
 }
-function badge(s, x, y) {
-  cx.globalAlpha = 1; if (s.tiny) { cx.beginPath(); cx.arc(x, y, 2.7, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 2.6; cx.stroke(); cx.fillStyle = s.cols[0]; cx.fill(); return; }
+function badge(s, x, y, al = 1) {
+  cx.globalAlpha = al; if (s.tiny) { cx.beginPath(); cx.arc(x, y, 2.7, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 2.6; cx.stroke(); cx.fillStyle = s.cols[0]; cx.fill(); return; }
   const h = s.t ? 9.5 : 5, r = s.t ? s.r : 5;
   if (s.now) { rr(cx, x - r - 5, y - h - 5, (r + 5) * 2, (h + 5) * 2, h + 5); cx.fillStyle = s.cols[0]; cx.fill(); }
   rr(cx, x - r - (s.now ? 2.8 : 1.6), y - h - (s.now ? 2.8 : 1.6), (r + (s.now ? 2.8 : 1.6)) * 2, (h + (s.now ? 2.8 : 1.6)) * 2, h + (s.now ? 2.8 : 1.6)); cx.fillStyle = PAPER; cx.fill();
@@ -407,7 +429,8 @@ function badge(s, x, y) {
   if (s.t) { cx.fillStyle = '#fff'; cx.font = `700 11.5px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(s.t, x, y + .6); cx.textAlign = 'left'; }
 }
 function arrows() {
-  cx.globalAlpha = 1; for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) {
+  const one = stretch(); for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) {
+    cx.globalAlpha = one && one.L !== L ? .25 : 1;
     if (!p.mid) { let s = 0; const d = p.c.slice(1).map((q, i) => { const l = Math.hypot(MX(q[0]) - MX(p.c[i][0]), MY(q[1]) - MY(p.c[i][1])); s += l; return s; }), i = d.findIndex(v => v >= s * .52); p.len = s; p.mid = [p.c[i], p.c[i + 1]]; }
     if (p.len * K.kx < 64) continue; const [a, b] = p.mid, x0 = MX(a[0]) * K.kx + K.x, y0 = MY(a[1]) * K.ky + K.y, x = MX(b[0]) * K.kx + K.x, y = MY(b[1]) * K.ky + K.y; if (x < 0 || x > VW || y < 0 || y > VH) continue;
     const o = offs(r.k), t = Math.atan2(y - y0, x - x0); cx.save(); cx.translate(x - Math.sin(t) * o, y + Math.cos(t) * o); cx.rotate(t); cx.beginPath(); cx.moveTo(-5, -5); cx.lineTo(5.6, 0); cx.lineTo(-5, 5); cx.closePath(); cx.lineJoin = 'round'; cx.strokeStyle = PAPER; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = r.col; cx.fill(); cx.restore();
@@ -471,8 +494,9 @@ const index = []; // {e, k: key, s: sounds, w: kind of name, raw}
   for (const [k, l] of Object.entries({ 'a=can': ['迦南地', '應許之地'], 'p=sea-of-galilee': ['加利利湖'], 'p=golgotha': ['聖墓教堂'], 'p=mount-sinai': ['摩西山'] })) { const e = E.get(k); if (e) l.forEach(x => add(e, x, 5)); }
   for (const e of waters) if (e.t === 'w') add(e, e.n, 0); else if (e.sg) add(e, e.sg, 1);
   for (const e of towns) { add(e, e.n.replace(/（.*/, ''), 0); add(e, e.lat, 2); }
+  for (const e of people) { add(e, e.id, 0); e.alt.forEach(v => flat(v) !== flat(e.id) && add(e, v, 1)); }
 }
-const fame = e => e.t === 'c' ? 9 : e.t === 'a' ? 5 + e.sz : e.t === 'w' ? 4 : e.t === 't' ? 2 - e.sz * .4 : Math.max(0, 8 - e.rank / 55);
+const fame = e => e.t === 'm' ? 4.6 - e.i * .002 : e.t === 'c' ? 9 : e.t === 'a' ? 5 + e.sz : e.t === 'w' ? 4 : e.t === 't' ? 2 - e.sz * .4 : Math.max(0, 8 - e.rank / 55);
 function lookup(q, max = 14) {
   const k = flat(q); if (!k) return []; const zh = han(k), ks = zh ? sound(k) : null, best = new Map();
   for (const x of index) {
@@ -505,7 +529,7 @@ function readRef(raw) {
   return null;
 }
 /** every place name inside a longer text */
-const names1 = (() => { const m = new Map(); for (const x of index) if (x.w < 2 && han(x.k) && x.k.length > 1 && x.e.t !== 't') { const o = m.get(x.k); if (!o || fame(x.e) + (x.w ? 0 : 3) > fame(o.e) + (o.w ? 0 : 3)) m.set(x.k, x); } for (const k of ['曠野', '西岸', '猶大', '以色列', '東海', '大河', '西海', '北國', '南國']) m.delete(k); const jo = E.get('p=jordan'); if (jo) m.set('約旦', { e: jo, k: '約旦', w: 0 }); return m; })();
+const names1 = (() => { const m = new Map(); for (const x of index) if (x.w < 2 && han(x.k) && x.k.length > 1 && x.e.t !== 't' && x.e.t !== 'm') { const o = m.get(x.k); if (!o || fame(x.e) + (x.w ? 0 : 3) > fame(o.e) + (o.w ? 0 : 3)) m.set(x.k, x); } for (const k of ['曠野', '西岸', '猶大', '以色列', '東海', '大河', '西海', '北國', '南國']) m.delete(k); const jo = E.get('p=jordan'); if (jo) m.set('約旦', { e: jo, k: '約旦', w: 0 }); return m; })();
 const longest = Math.max(...[...names1.keys()].map(k => k.length));
 function scan(txt) {
   const t = flat(txt).replace(/[^\u3400-\u9fffa-z0-9]/g, '|'), out = []; for (let i = 0; i < t.length;) { let n = Math.min(longest, t.length - i), hit = null; for (; n > 1; n--) { hit = names1.get(t.slice(i, i + n)); if (hit) break; } if (hit) { let e = hit.e; if (hit.k === '安提阿' && /彼西底的?$/.test(t.slice(0, i))) e = E.get('p=antioch-2') || e; if (!out.includes(e)) out.push(e); i += n; } else i++; } return out;
@@ -514,6 +538,8 @@ function scan(txt) {
 /* ------------------------------------------------------------------ cards */
 const bref = (b, c, v1, v2) => `https://www.bible.com/bible/139/${books[b].usfm}.${c}${v1 ? '.' + v1 + (v2 && v2 > v1 ? '-' + v2 : '') : ''}.RCUV`;
 const rlink = t => { const m = /^(\S+)\s+(\d+)(?::(\d+))?(?:[–-](\d+)(?!\d*:))?/.exec(t); if (!m) return esc(t); const b = books.find(b => b.ab === m[1]); return b ? `<a class="ref" target="_blank" rel="noopener" href="${bref(b.i, +m[2], +m[3] || 0, +m[4] || 0)}">${esc(t)}</a>` : esc(t); };
+/** several references; the name of the book is only written once */
+const rlinks = t => { let b = ''; return t.split('；').map((x, i) => { const m = /^([^\d\s]+)\s/.exec(x); if (m) { b = m[1]; return (i ? ' ' : '') + rlink(x); } return '；' + rlink(`${b} ${x}`).replace(`>${esc(b)} `, '>'); }).join(''); };
 const evs = l => l.length ? `<ul class="ev">${l.map(([t, r]) => `<li>${esc(t)} ${r.split('；').map(rlink).join(' ')}</li>`).join('')}</ul>` : '';
 const dotcls = e => e.t === 'c' || e.t === 't' ? 's' : e.t === 'a' ? 'a' : e.t === 'w' || e.k === 'w' ? 'w' : e.k === 'm' ? 'm' : e.te === 3 ? 'b' : e.te === 2 ? 'o' : 'n';
 const chip = (e, x = '') => `<button type="button" class="chip" data-go="${esc(e.key)}">${esc(e.n)}${x ? `<small>${esc(x)}</small>` : ''}</button>`;
@@ -526,13 +552,27 @@ function verseList(vs, title) {
 }
 const close = (e, n = 5, max = 160) => places.filter(p => p !== e && p.lo != null && !p.city && p.k !== 'x' && p.k !== 'r').map(p => [dist(e.lo, e.la, p.lo, p.la), p]).filter(([d]) => d > .9 && d < max).sort((a, b) => a[0] + a[1].rank * .012 - b[0] - b[1].rank * .012).slice(0, n);
 const jesusHere = (e, title, not = 0) => { const l = jesusAt(e).filter(([, t]) => t.no !== not); return l.length ? `<div class="sec"><h3>${title}</h3><div class="chips">${l.map(([r, t]) => `<button type="button" class="chip" data-go="r=${r.k}.${t.i + 1}">${esc(t.h)}</button>`).join('')}</div></div>` : ''; };
+/** who lived here, or what happened to whom */
+const peopleHere = e => {
+  const m = peopleAt.get(e); if (!m) return ''; const o = r => KORD.indexOf(r.k), l = [...m].map(([p, rs]) => [p, rs.reduce((a, r) => o(r) < o(a) ? r : a)]).sort((a, b) => o(a[1]) - o(b[1]) || a[0].i - b[0].i);
+  return `<div class="sec"><h3>跟這裡有關的人</h3>${chipsMore(l, 8, ([p, r]) => chip(p, r.k === '事' ? '' : r.w), '位')}</div>`;
+};
+const CHEV = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+function cardPerson(s) {
+  const p = s.p, sg = e => unsure(e) ? '<small class="q">位置不確定</small>' : e.lo == null ? '<small class="q">地點不知道</small>' : (t => t ? `<small>${esc(t)}</small>` : '')(signOf(e));
+  const row = r => `<li class="pl"${s.i === r.j ? ' aria-current="true"' : ''}>${r.e?.lo != null ? `<button type="button" class="cover" data-pl="${r.j}" aria-label="${esc(r.e.n)}，在地圖上看"></button>` : ''}<span class="kd k${KORD.indexOf(r.k)}">${r.w}</span><div class="tx">${r.e ? `<b>${esc(r.e.n)}</b>${sg(r.e)}` : ''}<p>${esc(r.tx)} ${rlinks(r.ref)}</p></div>${r.e ? `<button type="button" class="to" data-go="${esc(r.e.key)}" aria-label="看${esc(r.e.n)}這個地方">${CHEV}</button>` : ''}</li>`;
+  const way = { E: () => `<button type="button" class="chip" data-go="r=E">出埃及的路線</button>`, J: () => `<button type="button" class="chip" data-go="r=J">耶穌走過的地方</button>`, P: () => ofGroup('P').map(r => `<button type="button" class="chip" data-go="r=${r.k}">${r.n}</button>`).join('') }[p.way];
+  return `<div class="ttl"><h2>${esc(p.n)}</h2><span class="ex">人物</span></div><p class="sub who">${esc(p.who)} ${rlinks(p.ref)}</p>${p.v.length ? `<p class="note">也叫：${p.v.map(esc).join('、')}</p>` : ''}<ol class="pls">${p.rows.map(row).join('')}</ol>${p.rel.length ? `<div class="sec"><h3>有關的人</h3><div class="chips">${p.rel.map(([q, w]) => chip(q, w)).join('')}</div></div>` : ''}${way ? `<div class="sec"><h3>走過的路</h3><div class="chips">${way()}</div></div>` : ''}`;
+}
+/** people whose story is told in this book */
+const peopleIn = b => { const ab = books[b].ab + ' ', l = people.filter(p => p.ref.startsWith(ab) || p.rows.some(r => r.ref.startsWith(ab))); return l.length ? `<div class="sec"><h3>常讀到的人物</h3>${chipsMore(l, 10, p => chip(p), '位')}</div>` : ''; };
 const passed = p => {
   const o = [], x = new Map(); for (const r of ofGroup('P')) { const l = r.stops.filter(s => s.p === p); if (l.length) o.push(`<button type="button" class="chip" data-go="r=${r.k}.${l[0].i + 1}">${r.n}<small>第 ${l.map(s => s.no).join('、')} 站</small></button>`); }
   for (const r of ofGroup('E')) for (const t of r.stops) if (t.p === p && !x.has(t.no)) x.set(t.no, `<button type="button" class="chip" data-go="r=${r.k}.${t.i + 1}">第 ${t.no} 站${t.n !== p.n ? `<small>${esc(t.n)}</small>` : ''}</button>`);
   return jesusHere(p, '耶穌在這裡') + (x.size ? `<div class="sec"><h3>出埃及走過這裡</h3><div class="chips">${[...x.values()].join('')}</div></div>` : '') + (o.length ? `<div class="sec"><h3>保羅來過</h3><div class="chips">${o.join('')}</div></div>` : '');
 };
 const same2 = l => { const m = new Map(); for (const e of l) m.set(e.n, (m.get(e.n) || 0) + 1); return e => m.get(e.n) > 1 ? chip(e, e.sign || e.today) : chip(e); };
-const chipsMore = (l, n = 10, c = same2(l)) => `<div class="chips">${l.slice(0, n).map(c).join('')}${l.length > n ? `<button type="button" class="more" data-more>還有 ${l.length - n} 個</button>` : ''}</div>${l.length > n ? `<div class="chips" hidden style="margin-top:8px">${l.slice(n).map(c).join('')}</div>` : ''}`;
+const chipsMore = (l, n = 10, c = same2(l), u = '個') => `<div class="chips">${l.slice(0, n).map(c).join('')}${l.length > n ? `<button type="button" class="more" data-more>還有 ${l.length - n} ${u}</button>` : ''}</div>${l.length > n ? `<div class="chips" hidden style="margin-top:8px">${l.slice(n).map(c).join('')}</div>` : ''}`;
 function cardPlace(e) {
   const al = e.v.filter(v => v.length > 1 && !/死海|地中海|湖$/.test(v)).slice(0, 5); let now = '';
   if (e.sea) now = e.sg ? `<div class="now">現在叫<span class="sign">${esc(e.sg)}</span></div>` : '';
@@ -544,17 +584,17 @@ function cardPlace(e) {
   const d = e.lo != null && e !== JER && !e.sea ? dist(e.lo, e.la, JER.lo, JER.la) : 0, c = e.sea ? '' : e.c === 2 ? '位置大概在這裡，學者還有別的看法。' : e.c === 1 ? (/不知道/.test(e.today) ? '地圖上標的只是大概的地方。' : /不確定/.test(e.today) ? '地圖上標的只是其中一種說法。' : '位置不確定，這裡標的只是其中一種說法。') : e.c === 0 ? '地點不知道，所以地圖上沒有標。' : '';
   const spotOf = p => p.lo != null && !p.sea && p.c > 1 && !['r', 'v'].includes(p.k), by = spotOf(e) ? places.filter(p => p !== e && spotOf(p) && !p.city).map(p => [dist(e.lo, e.la, p.lo, p.la), p]).filter(([d]) => d < .9) : [], twin = by.filter(([d]) => d < .2).map(x => x[1]).slice(0, 8), beside = by.filter(([d]) => d >= .2).map(x => x[1]).slice(0, 6), inside = e === JER ? places.filter(p => p.city) : [];
   const nb = e.lo == null || e.sea ? [] : close(e);
-  return `<div class="ttl"><h2>${esc(e.n)}</h2><span class="ex">${inTE(e)}</span></div>${now}${evs(e.ev)}${al.length ? `<p class="note">也寫作：${al.map(esc).join('、')}</p>` : ''}${c ? `<p class="note">${c}</p>` : ''}${d > 9 && e.c > 1 ? `<p class="note">離耶路撒冷直線約 ${kmt(d)}</p>` : ''}${passed(e)}${twin.length ? `<div class="sec"><h3>同一個地點</h3><div class="chips">${twin.map(p => chip(p)).join('')}</div></div>` : ''}${beside.length ? `<div class="sec"><h3>就在旁邊</h3><div class="chips">${beside.map(p => chip(p)).join('')}</div></div>` : ''}${inside.length ? `<div class="sec"><h3>耶路撒冷城裡和城邊</h3>${chipsMore(inside, 9)}</div>` : ''}${nb.length ? `<div class="sec"><h3>附近的聖經地點</h3><div class="chips">${nb.map(([d, p]) => chip(p, kmt(d))).join('')}</div></div>` : ''}${verseList(e.vs, '聖經裡提到它')}`;
+  return `<div class="ttl"><h2>${esc(e.n)}</h2><span class="ex">${inTE(e)}</span></div>${now}${evs(e.ev)}${al.length ? `<p class="note">也寫作：${al.map(esc).join('、')}</p>` : ''}${c ? `<p class="note">${c}</p>` : ''}${d > 9 && e.c > 1 ? `<p class="note">離耶路撒冷直線約 ${kmt(d)}</p>` : ''}${peopleHere(e)}${passed(e)}${twin.length ? `<div class="sec"><h3>同一個地點</h3><div class="chips">${twin.map(p => chip(p)).join('')}</div></div>` : ''}${beside.length ? `<div class="sec"><h3>就在旁邊</h3><div class="chips">${beside.map(p => chip(p)).join('')}</div></div>` : ''}${inside.length ? `<div class="sec"><h3>耶路撒冷城裡和城邊</h3>${chipsMore(inside, 9)}</div>` : ''}${nb.length ? `<div class="sec"><h3>附近的聖經地點</h3><div class="chips">${nb.map(([d, p]) => chip(p, kmt(d))).join('')}</div></div>` : ''}${verseList(e.vs, '聖經裡提到它')}`;
 }
 const find1 = n => areas.find(a => a.n === n) || areas.find(a => a.v.includes(n));
 const insList = (e, l) => l.map(id => E.get('p=' + id)).filter(Boolean);
 function cardArea(e) {
   const al = e.v.filter(v => !v.startsWith(e.n.slice(0, 2)) || v.length < e.n.length).filter(v => v !== e.n).slice(0, 4), l = insList(e, e.ins);
-  return `<div class="ttl"><h2>${esc(e.n)}</h2><span class="ex">${inTE(e)}</span></div>${e.today ? `<div class="now">現在<span class="sign">${esc(e.today)}</span></div>` : ''}${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}${evs(e.ev)}${al.length ? `<p class="note">也寫作：${al.map(esc).join('、')}</p>` : ''}${jesusHere(e, '耶穌在這裡')}${l.length ? `<div class="sec"><h3>這裡面的聖經地點</h3>${chipsMore(l, 12)}</div>` : ''}${verseList(e.vs, '聖經裡提到它')}`;
+  return `<div class="ttl"><h2>${esc(e.n)}</h2><span class="ex">${inTE(e)}</span></div>${e.today ? `<div class="now">現在<span class="sign">${esc(e.today)}</span></div>` : ''}${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}${evs(e.ev)}${al.length ? `<p class="note">也寫作：${al.map(esc).join('、')}</p>` : ''}${peopleHere(e)}${jesusHere(e, '耶穌在這裡')}${l.length ? `<div class="sec"><h3>這裡面的聖經地點</h3>${chipsMore(l, 12)}</div>` : ''}${verseList(e.vs, '聖經裡提到它')}`;
 }
 function cardLand(c) {
   const a = c.a, own = a && flat(a.n) !== flat(c.n), reg = (c.reg || '').split(/[、；]/).filter(Boolean).filter(n => !(a && (n === a.n || n === c.n))), l = insList(c, c.ins), seen = new Set(c.ev.map(e => e[0])), ev = [...c.ev, ...(a ? a.ev.filter(e => !seen.has(e[0])) : [])];
-  return `<div class="ttl"><h2 class="td">${esc(c.n)}</h2><span class="ex">${['palestine', 'gaza-strip', 'golan'].includes(c.id) ? '現在的地方' : '現在的國家'}</span></div>${own ? `<p class="note" style="margin-top:2px">聖經裡寫「${esc(a.n)}」${a.v.filter(v => flat(v) !== flat(c.n)).length ? `，舊版寫「${a.v.filter(v => flat(v) !== flat(c.n)).slice(0, 2).join('」「')}」` : ''}</p>` : ''}${a?.note && !own ? `<p class="note">${esc(a.note)}</p>` : ''}${reg.length ? `<div class="sec"><h3>聖經裡，這裡叫</h3><div class="chips">${reg.map(n => { const r = find1(n) || places.find(p => p.n === n) || places.find(p => p.v.includes(n)); return r ? chip(r.c?.t === 'c' ? r.c : r) : `<span class="chip" style="background:none">${esc(n)}</span>`; }).join('')}</div></div>` : ''}${evs(ev)}${jesusHere(c, '耶穌在這裡')}${l.length ? `<div class="sec"><h3>這裡的聖經地點</h3>${chipsMore(l, 14)}</div>` : reg.length || ev.length ? '' : '<p class="note">這張地圖上，沒有聖經地點在這個國家。</p>'}${a ? verseList(a.vs, `聖經裡提到${esc(a.n)}`) : ''}`;
+  return `<div class="ttl"><h2 class="td">${esc(c.n)}</h2><span class="ex">${['palestine', 'gaza-strip', 'golan'].includes(c.id) ? '現在的地方' : '現在的國家'}</span></div>${own ? `<p class="note" style="margin-top:2px">聖經裡寫「${esc(a.n)}」${a.v.filter(v => flat(v) !== flat(c.n)).length ? `，舊版寫「${a.v.filter(v => flat(v) !== flat(c.n)).slice(0, 2).join('」「')}」` : ''}</p>` : ''}${a?.note && !own ? `<p class="note">${esc(a.note)}</p>` : ''}${reg.length ? `<div class="sec"><h3>聖經裡，這裡叫</h3><div class="chips">${reg.map(n => { const r = find1(n) || places.find(p => p.n === n) || places.find(p => p.v.includes(n)); return r ? chip(r.c?.t === 'c' ? r.c : r) : `<span class="chip" style="background:none">${esc(n)}</span>`; }).join('')}</div></div>` : ''}${evs(ev)}${peopleHere(c)}${jesusHere(c, '耶穌在這裡')}${l.length ? `<div class="sec"><h3>這裡的聖經地點</h3>${chipsMore(l, 14)}</div>` : reg.length || ev.length ? '' : '<p class="note">這張地圖上，沒有聖經地點在這個國家。</p>'}${a ? verseList(a.vs, `聖經裡提到${esc(a.n)}`) : ''}`;
 }
 function cardTown(e) { const nb = close(e, 6, 220); return `<div class="ttl"><h2 class="td">${esc(e.n)}</h2><span class="ex">現在的城市，${esc(e.co)}　${esc(e.lat)}</span></div>${nb.length ? `<div class="sec"><h3>附近的聖經地點</h3><div class="chips">${nb.map(([d, p]) => chip(p, kmt(d))).join('')}</div></div>` : ''}`; }
 const cardWater = e => `<div class="ttl"><h2>${esc(e.n)}</h2><span class="ex">現在的名字</span></div><p class="note">畫在地圖上幫你認位置。</p>`;
@@ -566,7 +606,7 @@ function cardAt(s) {
 }
 const routeOf = k => routes.find(r => r.k === k), groupOf = k => k === 'E' || k === 'J' ? k : routeOf(k)?.g || 'P';
 const stopRow = (r, t) => `<li><button type="button" data-st="${r.k}.${t.i}" style="--c:${r.col}" aria-current="${!!cur && (r.g === 'E' ? cur.r.g === 'E' && cur.r.stops[cur.i].no === t.no : cur.r === r && cur.i === t.i)}"><span class="k">${t.sn}</span><span><b>${esc(t.n)}</b><small>${esc(t.v)}</small>${t.tx ? `<span>${esc(t.tx)}</span>` : ''}</span></button></li>`;
-const gapRow = (r, t) => { const k = t.i ? r.km[t.i - 1] : null; return k ? `<li class="gap">${k.sea ? '坐船' : ''}${k.say}${k.some ? '，有一段坐船' : ''}</li>` : ''; };
+const gapRow = (r, t) => { const k = t.i ? r.km[t.i - 1] : null; return k ? `<li class="gap">${k.beg ? `從${esc(k.beg.n)}` : ''}${k.sea ? '坐船' : ''}${k.say}${k.some ? '，有一段坐船' : ''}</li>` : ''; };
 const stopList = r => `<ol class="stops">${r.stops.map(t => gapRow(r, t) + stopRow(r, t)).join('')}</ol>`;
 const sumLine = r => { const t = sumText(r); return t ? `<p class="leg">${t}</p>` : ''; };
 /** what the line on the map is worth */
@@ -588,14 +628,14 @@ const runs = l => { const o = []; for (const c of l) { const r = o[o.length - 1]
 const ASIDE = { 59: '5:13 的「巴比倫」，多半認為是指羅馬，所以沒有標。', 65: '「巴比倫大城」多半認為是比喻，所以沒有標。' };
 function cardBook(b) {
   const B = books[b], l = inBook(b), u = unit(b), row = x => `<li><button type="button" data-go="${esc(x.e.key)}"><span class="mk"><i class="${dotcls(x.e)}"></i></span><span><b>${esc(x.e.n)}</b><small${unsure(x.e) || x.e.c === 0 ? ' class="q"' : ''}>${x.e.t === 'p' && x.e.c === 0 ? '地點不知道' : unsure(x.e) ? '位置不確定' : esc(signOf(x.e))}</small><span>第 ${runs(x.ch)}\u00a0${u}</span></span></button></li>`, N = 12;
-  return `${headBook(b, B.full, `${B.ch} ${u}`, 0)}<p class="sub">${l.length ? `整卷提到 ${l.length} 個地方　${l.length > 4 ? key_('d', '越大，提到越多次') : ''}` : '這卷書沒有提到地圖上的地名'}</p>${l.length ? `<ul class="stops bk">${l.slice(0, N).map(row).join('')}</ul>${l.length > N ? `<div class="pg"><button type="button" class="more" data-more>還有 ${l.length - N} 個</button></div><ul class="stops bk" hidden>${l.slice(N).map(row).join('')}</ul>` : ''}` : ''}${ASIDE[b] ? `<p class="note">${ASIDE[b]}</p>` : ''}`;
+  return `${headBook(b, B.full, `${B.ch} ${u}`, 0)}<p class="sub">${l.length ? `整卷提到 ${l.length} 個地方　${l.length > 4 ? key_('d', '越大，提到越多次') : ''}` : '這卷書沒有提到地圖上的地名'}</p>${l.length ? `<ul class="stops bk">${l.slice(0, N).map(row).join('')}</ul>${l.length > N ? `<div class="pg"><button type="button" class="more" data-more>還有 ${l.length - N} 個</button></div><ul class="stops bk" hidden>${l.slice(N).map(row).join('')}</ul>` : ''}` : ''}${ASIDE[b] ? `<p class="note">${ASIDE[b]}</p>` : ''}${peopleIn(b)}`;
 }
 /** the books to choose from */
 const cardList = k => `<div class="ttl"><h2>${HALF[k]}</h2><span class="ex">${k === 'O' ? 39 : 27} 卷</span></div><p class="sub">選一卷書，看它提到哪些地方</p>${KINDS[k].map(([n, x, y]) => `<div class="sec"><h3>${n}</h3><div class="chips">${books.slice(x, y + 1).map(B => `<button type="button" class="chip" data-go="b=${B.ab}" ${inBook(B.i).length ? '' : 'disabled'}>${B.full}</button>`).join('')}</div></div>`).join('')}<p class="note">${k === 'N' ? '灰色的沒有提到地名。地圖的顏色是羅馬的省；放大以色列，看得到加利利、撒瑪利亞、猶太。' : '地圖的顏色是舊約時候的國；放大以色列，看得到各支派的地。'}</p>`;
 const cardScan = s => { const l = s.list; return `<div class="ttl"><h2>這段話裡的地名</h2></div><p class="sub">找到 ${l.length} 個，地圖上都亮起來了</p><ul class="stops">${l.map(e => { const m = e.t === 'c' ? '現在的國家' : e.sign || e.today || e.co || '', x = e.ev?.[0] || e.a?.ev?.[0]; return `<li><button type="button" data-go="${esc(e.key)}"><span class="mk"><i class="${dotcls(e)}"></i></span><span><b>${esc(e.n)}</b>${m ? `<small style="white-space:normal">${esc(m)}${e.co && e.sign ? '，' + esc(e.co) : ''}</small>` : ''}${x ? `<span>${esc(x[0])}</span>` : ''}</span></button></li>`; }).join('')}</ul>`; };
 const dotted = r => r.legs.some(L => L.some(p => p.t === 'u'));
 /** "27 km from the stop before" */
-const wayLine = (r, i) => { const w = wayTo(r, i); return w ? `<p class="leg">${w.sea ? `從上一站（${esc(w.from.n)}）坐船` : `離上一站（${esc(w.from.n)}）`}${w.say.replace(/約 (.+)$/, '約 <b>$1</b>')}${w.some ? '，有一段坐船' : ''}</p>` : ''; };
+const wayLine = (r, i) => { const w = wayTo(r, i); return w ? `<p class="leg">${w.beg ? `從${esc(w.from.n)}${w.sea ? '坐船' : ''}` : w.sea ? `從上一站（${esc(w.from.n)}）坐船` : `離上一站（${esc(w.from.n)}）`}${w.say.replace(/約 (.+)$/, '約 <b>$1</b>')}${w.some ? '，有一段坐船' : ''}</p>` : ''; };
 function cardStop(r, t) {
   const p = t.p, Ex = r.g === 'E', Je = r.g === 'J', doubt = p && /不確定|不知道/.test(p.today), where = p?.t === 'c' ? `<div class="now">現在也叫<span class="sign">${esc(p.n)}</span></div>` : p?.t === 'a' ? `<div class="now">現在<span class="sign">${esc(p.today)}</span></div>` : Je && p?.city ? '<div class="now">現在<span class="sign">耶路撒冷</span>城裡</div>' : !p || p.sea ? (p?.sg ? `<div class="now">現在叫<span class="sign">${esc(p.sg)}</span></div>` : '') : doubt ? `<div class="now">${esc(p.today)}</div>` : p.same || p.sign ? `<div class="now">現在<span class="sign">${esc(p.same ? p.n : p.today || p.sign)}</span>${esc(p.co)}</div>` : p.co || p.today ? `<div class="now">現在<span class="sign">${esc(p.co || p.today)}</span>${p.co ? esc(p.today) : ''}</div>` : '';
   const note = t.note || (p && p.t === 'p' && !t.own && p.c < 2 && !doubt ? '位置不確定，這裡標的只是其中一種說法。' : '');
@@ -626,9 +666,9 @@ function cardRoutes(s) {
 const sheet = $('#sheet'), body = $('#body'), foot = $('#foot'), q = $('#q'), sug = $('#sug');
 let now = null, depth = 0, level = 0, mute = false, snap = 'half'; // level: how many steps the browser's own back key has to go to reach the empty map
 const bare = !location.hash && !location.search.includes('q='); try { history.replaceState({ d: 0, l: 0 }, ''); } catch { }
-const keyOf = s => !s ? '' : s.t === 'e' ? s.e.key : s.t === 'v' ? `v=${books[s.b].ab}${s.c}${s.v1 ? ':' + s.v1 + (s.v2 > s.v1 ? '-' + s.v2 : '') : ''}` : s.t === 'b' ? `b=${books[s.b].ab}` : s.t === 'B' ? `b=${HALF[s.k]}` : s.t === 'r' ? `r=${s.k || 0}${s.i != null ? '.' + (s.i + 1) : ''}` : s.t === 's' ? `q=${s.txt.slice(0, 400)}` : s.t === 'at' ? `at=${s.lo.toFixed(3)},${s.la.toFixed(3)}` : '';
+const keyOf = s => !s ? '' : s.t === 'm' ? s.p.key + (s.i != null ? `/${s.i + 1}` : '') : s.t === 'e' ? s.e.key : s.t === 'v' ? `v=${books[s.b].ab}${s.c}${s.v1 ? ':' + s.v1 + (s.v2 > s.v1 ? '-' + s.v2 : '') : ''}` : s.t === 'b' ? `b=${books[s.b].ab}` : s.t === 'B' ? `b=${HALF[s.k]}` : s.t === 'r' ? `r=${s.k || 0}${s.i != null ? '.' + (s.i + 1) : ''}` : s.t === 's' ? `q=${s.txt.slice(0, 400)}` : s.t === 'at' ? `at=${s.lo.toFixed(3)},${s.la.toFixed(3)}` : '';
 function parse(h) {
-  h = decodeURIComponent(h.replace(/^#/, '')); if (!h) return null; if (E.has(h)) return { t: 'e', e: E.get(h) }; const i = h.indexOf('='), k = h.slice(0, i), v = h.slice(i + 1);
+  h = decodeURIComponent(h.replace(/^#/, '')); if (!h) return null; if (h.startsWith('m=')) { const [a, n] = h.split('/'), p = E.get(a); return p ? { t: 'm', p, i: n && p.rows[n - 1]?.e?.lo != null ? n - 1 : null } : null; } if (E.has(h)) return { t: 'e', e: E.get(h) }; const i = h.indexOf('='), k = h.slice(0, i), v = h.slice(i + 1);
   if (k === 'b' && (v === HALF.O || v === HALF.N)) return { t: 'B', k: v === HALF.O ? 'O' : 'N' };
   if (k === 'v' || k === 'b') { const r = readRef(v) || books.filter(b => b.ab === v).map(b => ({ b: b.i }))[0]; return r && !r.bad ? r.c ? { t: 'v', ...r } : { t: 'b', b: r.b } : null; }
   if (k === 'r') { const [a, n] = v.split('.'), r = routeOf(a); return { t: 'r', k: r || a === 'E' || a === 'J' ? a : null, i: r && n ? Math.min(r.stops.length, Math.max(1, +n || 1)) - 1 : null }; }
@@ -648,11 +688,13 @@ function topics(v) {
   if (/保羅|宣教|傳道|旅行|路線|行程|旅程|第[一二三]次|[去往]羅馬/.test(f) && !/出埃及|摩西|耶穌/.test(f)) { const w = /一/.test(f) ? '1' : /二/.test(f) ? '2' : /三/.test(f) ? '3' : /羅馬/.test(f) ? '4' : ''; for (const r of ofGroup('P')) if (!w || r.k === w) o.push({ ic: r.k === '4' ? '羅' : '一二三'[+r.k - 1], mk: 'v', n: `保羅${r.n}`, d: r.ref, s: { t: 'r', k: r.k, i: null } }); }
   return o;
 }
+/** a place, or a person */
+const asked = e => e.t === 'm' ? { t: 'm', p: e, i: null } : { t: 'e', e };
 /** the best answer to what was typed */
 function ask(txt) {
   const r = readRef(txt); if (r && !r.bad) return r.c ? { t: 'v', ...r } : { t: 'b', b: r.b };
   const l = scan(txt), f = flat(txt); if (l.length > 1 && (f.length > 8 || /[，。、；,;\s]/.test(txt.trim()))) return { t: 's', txt, list: l };
-  const [tp] = topics(txt); if (tp) return tp.s; const [a] = lookup(txt); if (a) return { t: 'e', e: a.e }; return l.length ? { t: 'e', e: l[0] } : null;
+  const [a] = lookup(txt); if (a?.e.t === 'm' && a.s > 98) return asked(a.e); const [tp] = topics(txt); if (tp) return tp.s; if (a) return asked(a.e); return l.length ? { t: 'e', e: l[0] } : null;
 }
 function go(s, push = true) {
   if (!s.move && q.value) { q.value = ''; $('#clr').hidden = true; } // the box only keeps what led to this card
@@ -684,7 +726,7 @@ const lit = l => { const m = l.length > 4; return fc(l.flatMap(e => { const o = 
 const shine = document.createElement('canvas'); { shine.width = shine.height = 128; const g = shine.getContext('2d'), a = g.createRadialGradient(64, 64, 4, 64, 64, 64); a.addColorStop(0, 'rgba(255,150,30,.95)'); a.addColorStop(.35, 'rgba(255,140,40,.62)'); a.addColorStop(.7, 'rgba(255,150,50,.2)'); a.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); }
 function light(v) { if (!map.getLayer('glow-fill')) return; map.setPaintProperty('glow-fill', 'fill-opacity', v * .5); map.setPaintProperty('glow-line', 'line-opacity', v); }
 function flash(wait = 0) {
-  if (!focus && !sel) return; flashAt = performance.now() + wait; flashing = true; const l = (focus ? [...new Set([...focus].map(e => e.c?.t === 'c' ? e.c : e))] : [sel]).filter(e => e.t === 'a' || (e.t === 'p' && e.k === 'r') || e.t === 'c');
+  if (!focus && !sel) return; flashAt = performance.now() + wait; flashing = true; const l = (sel && sel.t !== 'at' ? [sel] : focus ? [...new Set([...focus].map(e => e.c?.t === 'c' ? e.c : e))] : []).filter(e => e.t === 'a' || (e.t === 'p' && e.k === 'r') || e.t === 'c');
   map.getSource('glow')?.setData(lit(l.slice(0, 26))); light(0); map.triggerRepaint();
 }
 function dark() { flashing = false; light(0); map.getSource('glow')?.setData(fc([])); }
@@ -693,8 +735,10 @@ function point(h) {
   if (hov?.k === h?.k) return; hov = h; hovAt = performance.now(); map.getSource('hov')?.setData(lit(h?.e ? [h.e] : [])); map.triggerRepaint();
 }
 const gKeys = new Map(Object.keys(base.g).map(k => [k.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/-$/, ''), 'g:' + k])), regionOf = e => gKeys.get(e.id) || '';
+/** the stretch that leads to the stop on the card: while it is chosen, all the others are pale */
+let solo = true; const stretch = () => cur && solo && onWay() ? wayTo(cur.r, cur.i) : null;
 function drawWays() {
-  const f = [], w = allJ() && onRoutes.size > 2 ? .68 : 1; for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) f.push(feat({ type: 'LineString', coordinates: p.c }, { c: r.col, t: p.t, o: offs(r.k), w })); map.getSource('way')?.setData(fc(f));
+  const f = [], w = allJ() && onRoutes.size > 2 ? .68 : 1, one = stretch(); for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) f.push(feat({ type: 'LineString', coordinates: p.c }, { c: r.col, t: p.t, o: offs(r.k), ...(!one ? { w } : one.L === L ? { w: 1.25 } : { w, f: 1 }) })); if (one) f.sort((a, b) => !!b.properties.f - !!a.properties.f); map.getSource('way')?.setData(fc(f));
 }
 function bounds(ref, lim = .03) {
   const g = shape(ref); if (!g) return null; const A = g.coordinates.map(p => { let a = 0, x0 = 999, x1 = -999, y0 = 999, y1 = -999; const r = p[0]; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; x0 = Math.min(x0, r[i][0]); x1 = Math.max(x1, r[i][0]); y0 = Math.min(y0, r[i][1]); y1 = Math.max(y1, r[i][1]); } return [Math.abs(a), x0, y0, x1, y1]; }), m = Math.max(...A.map(a => a[0])); return A.filter(a => a[0] >= m * lim).reduce((b, a) => [[Math.min(b[0][0], a[1]), Math.min(b[0][1], a[2])], [Math.max(b[1][0], a[3]), Math.max(b[1][1], a[4])]], [[999, 999], [-999, -999]]);
@@ -726,7 +770,7 @@ const sideNote = l => {
   p?.insertAdjacentHTML('afterend', `<p class="sub side">${SEE}${t}</p>`);
 };
 /** what was asked for lights up where it is. The picture stays as the reader has it; only when nothing of it would be in sight, or when it was typed in the search box, the map goes there */
-let seen_ = null, atHome = true;
+let seen_ = null, atHome = true, home_ = null; // home_: where the person on the card came from
 function showAll(s, l, go, back) {
   if (!map.isMoving()) goal = null; seen_ = { l, go }; const on = l.filter(e => e.lo != null || e.sea); if (on.length && (s.move || outside(on).length === on.length)) { go(); if (!back) flash(calm.matches ? 0 : 900); } else { again = null; if (!back) flash(); } sideNote(l);
 }
@@ -761,20 +805,34 @@ function open(html, s) {
   const r1 = body.querySelector('.chs'); if (r1) { r1.dataset.b = s.b; if (at0) [r1.scrollLeft, r1.scrollTop] = at0; const o = r1.querySelector('[aria-pressed=true]'); if (o) { const x = o.offsetLeft - r1.offsetLeft, y = o.offsetTop - r1.offsetTop; if (x < r1.scrollLeft + 50 || x + o.offsetWidth > r1.scrollLeft + r1.clientWidth - 50) r1.scrollLeft = x - (r1.clientWidth - o.offsetWidth) / 2; if (y < r1.scrollTop || y + o.offsetHeight > r1.scrollTop + r1.clientHeight) r1.scrollTop = Math.round((y - (r1.clientHeight - o.offsetHeight) / 2) / 44) * 44; /* whole rows */ } }
   snapTo(snap === 'full' ? 'half' : snap, snap === 'free' ? tall : 0); measure();
 }
+/** go to one place, as near as suits it */
+function seek(e) {
+  const g = e.t === 'a' || e.t === 'c' ? e.poly : e.t === 'p' && ['r', 'v'].includes(e.k) ? regionOf(e) : '';
+  if (g && shape(g)) fit(bounds(g, e.t === 'c' ? .03 : .06), 10); else if (e.sea) { const f = map.getSource('sel') && RIVER[e.wkey] ? base.rivers.filter(r => RIVER[e.wkey].includes(r[0])).flatMap(r => r[2].flatMap(l => line(l))) : null; if (f) fit([[Math.min(...f.map(p => p[0])), Math.min(...f.map(p => p[1]))], [Math.max(...f.map(p => p[0])), Math.max(...f.map(p => p[1]))]], 9); else if (LAKE[e.wkey]) fit(e.wkey === 'salt' ? [[35.2, 30.95], [35.75, 31.85]] : [[35.4, 32.65], [35.75, 32.95]], 10); else fit({ great: [[12, 30], [36.5, 41]], red: [[32, 13], [44, 30.2]], adri: [[14.5, 33.5], [24, 40]] }[e.wkey] || [[e.sea[0][0] - 5, e.sea[0][1] - 4], [e.sea[0][0] + 5, e.sea[0][1] + 4]], 7); }
+  else if (e.t === 'w') fly(e.lo, e.la, e.id === 'bit' ? 9 : e.id === 'marm' || e.id === 'suez' || e.id === 'aqa' ? 7 : 5); else if (e.lo != null) fly(e.lo, e.la, e.city ? 13.1 : nearer(e, e.t === 't' ? 6.8 : Math.min(11.6, Math.max(6.7, e.z < 90 ? e.z + .4 : 6.7)))); else if (e.id === 'eden-1') fit([[38, 29], [49, 38.5]], 6);
+}
 function show(s, back) {
-  const was = now; now = s; hideSug(); focus = null; sel = null; cur = null; whole_ = false; seen_ = null; point(null); still = true; if (flashing) dark(); toast('');
+  const was = now; now = s; hideSug(); focus = null; sel = null; cur = null; whole_ = false; seen_ = null; home_ = null; point(null); still = true; if (flashing) dark(); toast('');
   if (!s || s.t !== 'r') { if (onWay()) { setMode(baseMode); onRoutes.clear(); drawWays(); } }
   if (!s) { snap = 'half'; tall = 0; sheet.hidden = true; mark2(null); dark(); if (map.getLayer('veil')) map.setPaintProperty('veil', 'background-opacity', 0); document.title = '聖經地圖'; measure(); if (atHome && !wide.matches) goHome(); else tidy(); arrange(); return; }
   if (s.t === 'e') {
     const e = s.e.c?.t === 'c' ? s.e.c : s.e; sel = e.t === 'c' && e.a ? e.a : e; open({ p: cardPlace, a: cardArea, c: cardLand, t: cardTown, w: cardWater }[e.t](e), s); mark2(e); document.title = e.n + '，聖經地圖';
     if (e.t === 'p' && !e.sea && baseMode !== 'all' && !(e.te & (baseMode === 'N' ? 1 : 2))) setMode(baseMode = 'all');
-    const g = e.t === 'a' || e.t === 'c' ? e.poly : e.t === 'p' && ['r', 'v'].includes(e.k) ? regionOf(e) : '';
-    if (g && shape(g)) fit(bounds(g, e.t === 'c' ? .03 : .06), 10); else if (e.sea) { const f = map.getSource('sel') && RIVER[e.wkey] ? base.rivers.filter(r => RIVER[e.wkey].includes(r[0])).flatMap(r => r[2].flatMap(l => line(l))) : null; if (f) fit([[Math.min(...f.map(p => p[0])), Math.min(...f.map(p => p[1]))], [Math.max(...f.map(p => p[0])), Math.max(...f.map(p => p[1]))]], 9); else if (LAKE[e.wkey]) fit(e.wkey === 'salt' ? [[35.2, 30.95], [35.75, 31.85]] : [[35.4, 32.65], [35.75, 32.95]], 10); else fit({ great: [[12, 30], [36.5, 41]], red: [[32, 13], [44, 30.2]], adri: [[14.5, 33.5], [24, 40]] }[e.wkey] || [[e.sea[0][0] - 5, e.sea[0][1] - 4], [e.sea[0][0] + 5, e.sea[0][1] + 4]], 7); }
-    else if (e.t === 'w') fly(e.lo, e.la, e.id === 'bit' ? 9 : e.id === 'marm' || e.id === 'suez' || e.id === 'aqa' ? 7 : 5); else if (e.lo != null) fly(e.lo, e.la, e.city ? 13.1 : nearer(e, e.t === 't' ? 6.8 : Math.min(11.6, Math.max(6.7, e.z < 90 ? e.z + .4 : 6.7)))); else if (e.id === 'eden-1') fit([[38, 29], [49, 38.5]], 6);
+    seek(e);
   } else if (s.t === 'B') { setMode(baseMode = s.k); open(cardList(s.k), s); mark2(null); document.title = HALF[s.k] + '，聖經地圖'; if (atHome && !wide.matches) goHome(); }
   else if (s.t === 'b') {
     setMode(baseMode = half(s.b)); const l = inBook(s.b); whole_ = true; focus = new Set(l.flatMap(x => x.e.a ? [x.e, x.e.a] : [x.e])); const jr = l.findIndex(x => x.e === JER); l.forEach((x, i) => { const it = itemOf.get(x.e.a || x.e); if (it) { it.ord = x.e.city && jr > i ? jr + .5 : i; it.many = x.n; } });
     open(cardBook(s.b), s); mark2(null); document.title = books[s.b].full + '，聖經地圖'; const c = heart(l); showAll(s, l.map(x => x.e), () => look(c, 8.2, c.length > 1 ? .15 : .35, 44), back);
+  } else if (s.t === 'm') {
+    const p = s.p, r = s.i != null ? p.rows[s.i] : null, same = was?.t === 'm' && was.p === p && !back && !sheet.hidden, h = p.rows.find(r => r.k === '家'), all = [...new Set(p.rows.map(r => r.at || r.e).filter(Boolean))], go_ = () => look(all, 8.2, .15, 44);
+    if (baseMode !== 'all' && all.some(e => e.t === 'p' && !e.sea && !(e.te & (baseMode === 'N' ? 1 : 2)))) setMode(baseMode = 'all');
+    // names are written in this order: where somebody came from, then as in the story; inside Jerusalem after Jerusalem itself
+    focus = new Set(all.flatMap(e => e.a ? [e, e.a] : [e])); home_ = h?.e ? h.e.a || h.e : null; all.forEach((e, i) => { const it = itemOf.get(e.a || e); if (it) it.ord = e === h?.e ? -1 : e !== JER && e.lo != null && e.t === 'p' && all.includes(JER) && dist(e.lo, e.la, JER.lo, JER.la) < 4 ? i + 20 : i; });
+    if (!same) open(cardPerson(s), s); else for (const li of body.querySelectorAll('.pl')) li.removeAttribute('aria-current'); document.title = p.n + '，聖經地圖';
+    const li = r && body.querySelectorAll('.pl')[s.i]; if (li) { li.setAttribute('aria-current', 'true'); li.scrollIntoView({ block: 'nearest' }); }
+    if (r) { // in the picture already: only point at it
+      const e = r.at || r.e, far = outside([e]).length; sel = e.a || e; mark2(r.e); seen_ = { l: all, go: go_ }; if (!far) again = null; else if (r.at) fly(e.lo, e.la, nearer(e, 8)); else seek(e); flash(!far || calm.matches ? 0 : 900); sideNote(all);
+    } else { mark2(all.filter(e => e.t === 'a' || (e.t === 'p' && e.k === 'r')).slice(0, 14)); if (!same) showAll(s, all, go_, back); else { seen_ = { l: all, go: go_ }; again = null; sideNote(all); } }
   } else if (s.t === 'v' || s.t === 's') {
     if (s.t === 'v' && baseMode !== 'all' && baseMode !== half(s.b)) setMode(baseMode = half(s.b));
     const l = s.t === 's' ? s.list : [...new Set(chap(s.b, s.c).filter(([v]) => !s.v1 || (v >= s.v1 && v <= s.v2)).map(x => x[1]))]; focus = new Set(l.flatMap(e => e.a ? [e, e.a] : [e])); l.forEach((e, i) => { const it = itemOf.get(e.a || e); if (it) it.ord = i; }); open(s.t === 's' ? cardScan(s) : cardVerses(s), s); mark2(l.filter(e => e.t === 'a' || (e.t === 'p' && e.k === 'r')).slice(0, 14)); document.title = (s.t === 's' ? '這段話裡的地名' : `${books[s.b].full} ${s.c}`) + '，聖經地圖'; if (l.length) showAll(s, l, () => look(core(l), 8.2), back); else focus = null;
@@ -783,7 +841,7 @@ function show(s, back) {
   else if (s.t === 'r') {
     const g = groupOf(s.k), r = routeOf(s.k), m = g === 'P' ? 'R' : g; if (!onWay()) baseMode = mode; if (mode !== m) onRoutes.clear();
     if (g !== 'P') { if (!r || (s.i != null && !onRoutes.has(r.k))) { if (onRoutes.size || g === 'J' || !r) onRoutes.clear(); else ofGroup(g).forEach(r => onRoutes.add(r.k)); /* a stop of the Exodus reached from elsewhere: with the whole way round it */ } (r ? [r.k] : s.none ? [] : ofGroup(g).map(r => r.k)).forEach(k => onRoutes.add(k)); } else if (r) onRoutes.add(r.k);
-    setMode(m); if (r && s.i != null) cur = { r, i: s.i }; open(cardRoutes(s), s); mark2(null); drawWays(); document.title = (g === 'E' ? '出埃及的路線' : g === 'J' ? '耶穌走過的地方' : r ? r.n : '保羅的路線') + '，聖經地圖';
+    setMode(m); solo = true; if (r && s.i != null) cur = { r, i: s.i }; open(cardRoutes(s), s); mark2(null); drawWays(); document.title = (g === 'E' ? '出埃及的路線' : g === 'J' ? '耶穌走過的地方' : r ? r.n : '保羅的路線') + '，聖經地圖';
     if (s.i == null) { const on = routes.filter(r => onRoutes.has(r.k)); if (on.length) showWay(s, on, g === 'J' ? () => seeJesus(r) : () => fitList(on.flatMap(r => r.stops), g === 'E' ? 7.4 : 7, .12)); }
     else if (g === 'J') { const t = r.stops[s.i]; if (s.move || !plain(s.i ? r.stops[s.i - 1] : null, t, r.k === 'j6' ? 13 : 8)) seeJesus(r, s.i); else again = null; }
     else {
@@ -847,7 +905,7 @@ let pick = -1, rowsNow = [];
 const recent = () => { try { return JSON.parse(localStorage.getItem('bible-map-recent') || '[]').filter(k => E.has(k)).slice(0, 6); } catch { return []; } };
 const remember = k => { try { localStorage.setItem('bible-map-recent', JSON.stringify([k, ...recent().filter(x => x !== k)].slice(0, 8))); } catch { } };
 function descr(r) {
-  const e = r.e; let a = e.t === 'c' ? (['palestine', 'gaza-strip', 'golan'].includes(e.id) ? '現在的地方' : '現在的國家') : e.t === 't' ? `現在的城市，${e.co}` : e.t === 'w' ? '現在的名字' : e.t === 'a' ? `${inTE(e)}的地方，現在是${e.today}` : e.sea ? (e.sg ? `現在叫${e.sg}` : inTE(e)) : e.lo == null ? '地點不知道' : e.same ? `現在也叫這個名字${e.co ? '，' + e.co : ''}` : e.sign ? `現在：${e.today || e.sign}${e.co ? '，' + e.co : ''}` : /不確定|不知道/.test(e.today) ? e.today : `現在：${e.co ? e.co + '，' : ''}${e.today}`;
+  const e = r.e; if (e.t === 'm') return (r.via ? `也叫「${r.via}」。` : '') + e.who; let a = e.t === 'c' ? (['palestine', 'gaza-strip', 'golan'].includes(e.id) ? '現在的地方' : '現在的國家') : e.t === 't' ? `現在的城市，${e.co}` : e.t === 'w' ? '現在的名字' : e.t === 'a' ? `${inTE(e)}的地方，現在是${e.today}` : e.sea ? (e.sg ? `現在叫${e.sg}` : inTE(e)) : e.lo == null ? '地點不知道' : e.same ? `現在也叫這個名字${e.co ? '，' + e.co : ''}` : e.sign ? `現在：${e.today || e.sign}${e.co ? '，' + e.co : ''}` : /不確定|不知道/.test(e.today) ? e.today : `現在：${e.co ? e.co + '，' : ''}${e.today}`;
   if (r.via && flat(r.via) !== flat(e.n)) a = (r.w === 1 ? `也寫作「${r.via}」。` : r.w === 4 && !a.includes(r.via) ? `在${r.via}附近。` : '') + a; return a;
 }
 const aBook = b => { const n = inBook(b).length; return n ? `整卷提到 ${n} 個地方，也可以選一${unit(b)}` : '這卷書沒有提到地圖上的地名'; };
@@ -855,23 +913,25 @@ const rowHtml = (r, i) => `<button type="button" class="row" role="option" id="o
 function suggest() {
   const v = q.value.trim(); $('#clr').hidden = !q.value; pick = -1; rowsNow = []; let h = '';
   if (!v) {
-    const r = recent().map(k => E.get(k)); h = `<p class="hint">打一個地名，地圖就移過去。也可以打章節，或貼上一整段經文。</p><div class="try">${['希臘', '特羅亞', '徒 16', '死海', '太 2'].map(t => `<button type="button" class="chip" data-q="${t}">${t}</button>`).join('')}</div>${r.length ? `<p class="hint">最近找過</p><div class="try">${r.map(e => chip(e)).join('')}</div>` : ''}`;
+    const r = recent().map(k => E.get(k)); h = `<p class="hint">打一個地名，地圖就移過去。也可以打人名、章節，或貼上一整段經文。</p><div class="try">${['希臘', '特羅亞', '耶洗別', '徒 16', '太 2'].map(t => `<button type="button" class="chip" data-q="${t}">${t}</button>`).join('')}</div>${r.length ? `<p class="hint">最近找過</p><div class="try">${r.map(e => chip(e)).join('')}</div>` : ''}`;
   } else {
     const r = readRef(v); if (r) { const B = books[r.b]; rowsNow.push(r.bad ? { bad: 1, mk: 'v', ic: '經', n: B.full, d: `只有 ${B.ch} ${r.b === 18 ? '篇' : '章'}，點這裡選一章`, s: { t: 'b', b: r.b } } : r.c ? { mk: 'v', ic: '經', n: `${B.full} ${r.c}${r.v1 ? ':' + r.v1 + (r.v2 > r.v1 ? '–' + r.v2 : '') : r.b === 18 ? ' 篇' : ' 章'}`, d: (n => n ? `提到 ${n} 個地方，點這裡全部亮起來` : '沒有提到地圖上的地名')(new Set(chap(r.b, r.c).filter(([x]) => !r.v1 || (x >= r.v1 && x <= r.v2)).map(x => x[1])).size), s: { t: 'v', ...r } } : { mk: 'v', ic: '經', n: B.full, d: aBook(r.b), s: { t: 'b', b: r.b } }); }
     const l = scan(v), f = flat(v); if (!r && l.length > 1 && (f.length > 8 || /[，。、；,;\s]/.test(v))) rowsNow.push({ mk: 'v', ic: '文', n: `這段話裡的 ${l.length} 個地名`, d: l.slice(0, 6).map(e => e.n).join('、') + (l.length > 6 ? '…' : ''), s: { t: 's', txt: v, list: l } });
     const bk = !r && v.length < 3 && books.find(b => b.ab === (s2t[v] || v)); if (bk && !lookup(v).some(x => x.s > 95)) rowsNow.push({ mk: 'v', ic: '經', n: bk.full, d: aBook(bk.i), s: { t: 'b', b: bk.i } });
-    if (!r) rowsNow.push(...topics(v));
+    // a person with just this name comes before the journeys; then the journeys and the events; then places and other names
+    const all = r?.c ? [] : f.length > 14 && l.length ? l.slice(0, 10).map(e => ({ e, s: { t: 'e', e } })) : lookup(v).map(x => ({ ...x, sc: x.s, s: asked(x.e), ...(x.e.t === 'm' ? { mk: 'v', ic: '人' } : {}) })), k0 = all.findIndex(x => !(x.e.t === 'm' && x.sc > 98));
+    if (!r) rowsNow.push(...all.splice(0, k0 < 0 ? all.length : k0), ...topics(v));
     if (!r || !r.c) {
-      const hits = f.length > 14 && l.length ? l.slice(0, 10).map(e => ({ e, s: { t: 'e', e } })) : lookup(v).map(x => ({ ...x, sc: x.s, s: { t: 'e', e: x.e } }));
+      const hits = all;
       const bks = r || !han(f) || (f.length < 2 && hits.length > 4) ? [] : books.filter(b => flat(b.full).startsWith(f)).slice(0, 6).map(b => ({ mk: 'v', ic: '經', n: b.full, d: aBook(b.i), s: { t: 'b', b: b.i } })), cutAt = hits.findIndex(h => !(h.sc >= 90)), at = cutAt < 0 ? hits.length : cutAt;
       rowsNow.push(...hits.slice(0, at), ...bks, ...hits.slice(at));
     }
-    h = rowsNow.length ? rowsNow.map(rowHtml).join('') : `<div class="none"><b>沒有找到「${esc(v.slice(0, 20))}」</b>這張地圖畫的是聖經提到的地方，和附近現在的國家、城市。換一個寫法試試看，或打章節，例如 徒 16。</div>`;
+    h = rowsNow.length ? rowsNow.map(rowHtml).join('') : `<div class="none"><b>沒有找到「${esc(v.slice(0, 20))}」</b>這張地圖有聖經提到的地方、常讀到的人物，和附近現在的國家、城市。換一個寫法試試看，或打章節，例如 徒 16。</div>`;
   }
   sug.innerHTML = h; sug.scrollTop = 0; sug.hidden = false; q.setAttribute('aria-expanded', 'true'); measure();
 }
 function hideSug() { sug.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); }
-function choose(s) { if (!s) return; snap = 'half'; tall = 0; if (s.t === 'e') { remember(s.e.key); q.value = s.e.n; } q.blur(); $('#clr').hidden = !q.value; go({ ...s, move: 1 }); }
+function choose(s) { if (!s) return; snap = 'half'; tall = 0; if (s.t === 'e' || s.t === 'm') { const e = s.e || s.p; remember(e.key); q.value = e.n; } q.blur(); $('#clr').hidden = !q.value; go({ ...s, move: 1 }); }
 let comp = false; q.addEventListener('compositionstart', () => comp = true); q.addEventListener('compositionend', () => { comp = false; suggest(); });
 q.addEventListener('input', () => { if (!comp || q.value) suggest(); }); q.addEventListener('focus', () => { suggest(); if (q.value) setTimeout(() => q.select(), 0); });
 q.addEventListener('keydown', e => {
@@ -890,7 +950,8 @@ body.addEventListener('click', e => {
   if ('see' in d) return seeAll();
   if (d.ch) { const b = now?.b; if (b != null) go(+d.ch ? { t: 'v', b, c: +d.ch, v1: 0, v2: 0 } : { t: 'b', b }, false); }
   else if (d.vs) { const s = parse('v=' + d.vs); if (s) go(s, false); }
-  else if (d.go) { const s = parse(d.go); if (s?.t === 'e') remember(s.e.key); if (s) go(s); }
+  else if (d.pl) go({ t: 'm', p: now.p, i: now.i === +d.pl ? null : +d.pl }, false);
+  else if (d.go) { const s = parse(d.go); if (s?.t === 'e' || s?.t === 'm') remember((s.e || s.p).key); if (s) go(s); }
   else if ('more' in d) { b.parentNode.nextElementSibling.hidden = false; b.remove(); }
   else if (d.rt && groupOf(d.rt) !== 'P') {
     const g = groupOf(d.rt); if (d.rt === g) return go({ t: 'r', k: g, i: null }, false);
@@ -902,13 +963,13 @@ body.addEventListener('click', e => {
 });
 /** a name in the card, as something the map can point at */
 function pointAt(b) {
-  const d = b.dataset, k = d.go || ''; if (d.st || /^r=\w+\./.test(k)) { const [a, i] = d.st ? [d.st.split('.')[0], +d.st.split('.')[1]] : [k.slice(2).split('.')[0], +k.split('.')[1] - 1], t = routeOf(a)?.stops[i]; return t && t.lo != null ? { k: 'r' + a + i, s: t, n: t.n, sg: t.p?.sign || '', lo: t.lo, la: t.la } : null; }
+  const d = b.dataset, k = d.go || ''; if (d.pl) { const r = now?.p?.rows[+d.pl]; return !r?.e ? null : r.at ? { k: 'm' + r.j, src: r.at, n: r.e.n, sg: '', lo: r.lo, la: r.la } : pointAt({ dataset: { go: r.e.key } }); } if (d.st || /^r=\w+\./.test(k)) { const [a, i] = d.st ? [d.st.split('.')[0], +d.st.split('.')[1]] : [k.slice(2).split('.')[0], +k.split('.')[1] - 1], t = routeOf(a)?.stops[i]; return t && t.lo != null ? { k: 'r' + a + i, s: t, n: t.n, sg: t.p?.sign || '', lo: t.lo, la: t.la } : null; }
   const e = E.get(k); if (!e) return null; let { lo, la } = e; if (e.sea) { const c = map.getCenter(), q = [...e.sea].sort((a, b) => dist(a[0], a[1], c.lng, c.lat) - dist(b[0], b[1], c.lng, c.lat))[0]; [lo, la] = q; }
   return lo == null ? null : { k, src: e.t !== 'c' && e.a ? e.a : e, e: e.t === 'c' && e.a ? e.a : e, n: e.n.replace(/（.*/, ''), sg: e.t === 'p' ? e.sign || e.sg || '' : '', lo, la, land: e.t === 'a' || e.t === 'c' || !!e.sea || e.k === 'r' };
 }
 /* only when the mouse really moves (or the card moves under it): a new card that appears under a resting mouse does not count */
 let mx = -9, my = -9, still = true, rowOn = null;
-const hoverOn = el => { const b = el?.closest?.('#body [data-go],#body [data-st]') || null; if (b === rowOn && !!b === !!hov) return; rowOn = b; point(b ? pointAt(b) : null); };
+const hoverOn = el => { const b = el?.closest?.('#body [data-go],#body [data-st],#body [data-pl]') || el?.closest?.('#body .pl')?.querySelector('[data-pl]') || null; if (b === rowOn && !!b === !!hov) return; rowOn = b; point(b ? pointAt(b) : null); };
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || (still && Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 3)) return; still = false; mx = e.clientX; my = e.clientY; hoverOn(e.target); }, { passive: true });
 document.documentElement.addEventListener('pointerleave', () => point(rowOn = null));
 let rolling = 0; sheet.addEventListener('scroll', () => { if (!still && !rolling) rolling = requestAnimationFrame(() => { rolling = 0; hoverOn(document.elementFromPoint(mx, my)); }); }, { capture: true, passive: true });
@@ -921,7 +982,7 @@ for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('c
 });
 $('#zin').addEventListener('click', () => map.zoomIn({ duration: 250 })); $('#zout').addEventListener('click', () => map.zoomOut({ duration: 250 })); $('#home').addEventListener('click', goHome);
 const about = $('#about');
-$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">卷</i></span><span>上面的<b>新約</b>、<b>舊約</b>：選一卷書，整卷提到的地方會閃三秒，地圖留在你原來看的地方；想靠近看，按<b>集中看</b>。再點一章，就只看那一章。</span></li><li class="ms"><span class="mk"><i class="v">滑</i></span><span>滑鼠移到卡片上的地名，地圖上那個地方就亮起來；移開就不亮。</span></li><li><span class="mk"><i class="v">路</i></span><span>上面的<b>出埃及</b>、<b>耶穌</b>、<b>保羅</b>：一站一站看他們走過哪裡。點一站，或點那條線，就寫出那一段幾公里，再點一次就收起來。也可以打一件事，例如<b>水變酒</b>、<b>登山寶訓</b>。</span></li><li><span class="mk"><i class="v">拉</i></span><span>下面的說明擋到地圖：往下拉就變短，往上拉就變長。拉到最短也不會關掉，按 ✕ 才會關。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span>黑色的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed #9db0c4"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、出埃及、耶穌和保羅走的線，還有耶路撒冷那時候的城牆，都只是大概。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。有 ${places.length} 個地點，只有少數地名沒有收進來。點章節會打開 bible.com 的和合本修訂版，要有網路。</p><h3>資料來源</h3><p class="src">地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。耶路撒冷的舊城牆和汲淪溪：© OpenStreetMap 貢獻者（ODbL）。地圖程式：MapLibre GL JS。</p>`;
+$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">人</i></span><span>打人名：<b>耶洗別</b>、<b>亞伯拉罕</b>。卡片上有家鄉、住過的地方、大事和過世的地方；點一行，地圖就指到那裡。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">卷</i></span><span>上面的<b>新約</b>、<b>舊約</b>：選一卷書，整卷提到的地方會閃三秒，地圖留在你原來看的地方；想靠近看，按<b>集中看</b>。再點一章，就只看那一章。</span></li><li class="ms"><span class="mk"><i class="v">滑</i></span><span>滑鼠移到卡片上的地名，地圖上那個地方就亮起來；移開就不亮。</span></li><li><span class="mk"><i class="v">路</i></span><span>上面的<b>出埃及</b>、<b>耶穌</b>、<b>保羅</b>：地圖上畫出他們走過的路，也可以一站一站看；想靠近看，按<b>集中看</b>。點一站，或點那條線，就寫出那一段幾公里，其他段會變淡；再點一次就恢復。也可以打一件事，例如<b>水變酒</b>、<b>登山寶訓</b>。</span></li><li><span class="mk"><i class="v">拉</i></span><span>下面的說明擋到地圖：往下拉就變短，往上拉就變長。拉到最短也不會關掉，按 ✕ 才會關。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span>黑色的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed #9db0c4"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、出埃及、耶穌和保羅走的線，還有耶路撒冷那時候的城牆，都只是大概。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。有 ${places.length} 個地點，只有少數地名沒有收進來。點章節會打開 bible.com 的和合本修訂版，要有網路。</p><h3>資料來源</h3><p class="src">地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。耶路撒冷的舊城牆和汲淪溪：© OpenStreetMap 貢獻者（ODbL）。地圖程式：MapLibre GL JS。</p>`;
 $('#help').addEventListener('click', () => { hideSug(); about.showModal(); }); $('#abx').addEventListener('click', () => about.close()); about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
 /* ------------------------------------------------------------------ start */
@@ -929,8 +990,10 @@ map.on('click', e => {
   const h = under(e.point); if (h?.stop) { const [r, i] = h.stop.first, k = now?.k && onRoutes.has(now.k) ? now.k : r.k, rr_ = routes.find(x => x.k === k), at = rr_.stops.filter(s => s.lo === h.stop.lo && s.la === h.stop.la), t = at[(at.findIndex(s => now?.k === k && s.i === now.i) + 1) % at.length]; /* again on the same number: the next thing that happened here */ return go({ t: 'r', k: t ? k : r.k, i: t ? t.i : i }, now?.i == null); }
   // the length on the line: shown by a tap on the line, put away by one more, and then it stays away until a line is tapped again
   const w = cur && wayTo(cur.r, cur.i), here = q => !!w && w.r === q.r && w.i === q.i;
-  if (h?.tag || (h?.legs && tag && h.legs.some(here))) { lengths = false; return arrange(); }
-  if (h?.legs) { const q = h.legs.find(q => !here(q)) || h.legs[0]; lengths = true; return here(q) ? arrange() : go({ t: 'r', k: q.r.k, i: q.i }, now?.i == null); }
+  if (h?.tag || (h?.legs && lengths && solo && h.legs.some(here))) { lengths = solo = false; drawWays(); return arrange(); }
+  if (h?.legs) { const q = h.legs.find(q => !here(q)) || h.legs[0]; lengths = solo = true; if (here(q)) { drawWays(); return arrange(); } return go({ t: 'r', k: q.r.k, i: q.i }, now?.i == null); }
+  // a place that belongs to the person on the card: its line in the card is marked; on the same place again: the next line about it
+  if (h?.e && now?.t === 'm') { const l = now.p.rows.filter(r => r.e?.lo != null && (r.at ? r.at === h.e : r.e === h.e || r.e.a === h.e || r.e === h.e.c)); if (l.length) return go({ t: 'm', p: now.p, i: l[(l.findIndex(r => r.j === now.i) + 1) % l.length].j }, false); }
   if (h?.e) { const e2 = h.e.c?.t === 'c' ? h.e.c : h.e; remember(e2.key); return go({ t: 'e', e: e2 }); }
   if (onWay()) return; const s = { t: 'at', lo: e.lngLat.lng, la: e.lngLat.lat }; if (cardAt(s)) go(s); else if (now) leave();
 });
@@ -944,4 +1007,4 @@ map.on('load', async () => {
 });
 addEventListener('resize', measure); window.visualViewport?.addEventListener('resize', measure); new ResizeObserver(measure).observe($('#top')); new ResizeObserver(() => measure()).observe(sheet); document.fonts.ready.then(() => { sprites.clear(); arrange(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').then(r => { const ok = () => { const p = $('#offst'); if (p) p.textContent = '這張地圖已經存好了，沒有網路也能看。'; }; if (r.active) ok(); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'activated') ok(); }); }); }).catch(() => { });
-window.__app = { arrange, draw, glow: () => JSON.stringify({ flashing, flashAt, hov: hov?.n }), books, inBook, tag: () => tag && { ...tag, px: tag.x * K.kx + K.x, py: tag.y * K.ky + K.y }, lookup, readRef, scan, ask, items, go, parse, places, areas, lands, routes, E, named, state: () => ({ mode, now: keyOf(now), sel: sel?.n, focus: focus ? [...focus].map(e => e.n) : null, on: [...onRoutes] }), shown: () => items.filter(i => i.on?.a).map(i => i.e.n) };
+window.__app = { one: () => { const w = stretch(); return w ? `${w.from.n}→${cur.r.stops[cur.i].n}` : ''; }, people, pill: () => pill, spot: () => !!sel?.of, at: k => { const e = E.get(k), q = map.project([e.lo, e.la]); return [q.x, q.y]; }, noName: p => p.rows.map(r => r.at || r.e).filter(e => e?.lo != null && !e.sea).map(e => itemOf.get(e.a || e)).filter((i, n, l) => l.indexOf(i) === n && !(i.on && i.on.a)).map(i => i.e.n).join('、'), arrange, draw, glow: () => JSON.stringify({ flashing, flashAt, hov: hov?.n }), books, inBook, tag: () => tag && { ...tag, px: tag.x * K.kx + K.x, py: tag.y * K.ky + K.y }, lookup, readRef, scan, ask, items, go, parse, places, areas, lands, routes, E, named, state: () => ({ mode, now: keyOf(now), sel: sel?.n, focus: focus ? [...focus].map(e => e.n) : null, on: [...onRoutes] }), shown: () => items.filter(i => i.on?.a).map(i => i.e.n) };
