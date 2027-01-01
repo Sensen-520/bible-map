@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '0668c83a';
+const V = 'bcc10ed3';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -559,8 +559,8 @@ const peopleHere = e => {
 };
 const CHEV = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
 function cardPerson(s) {
-  const p = s.p, sg = e => unsure(e) ? '<small class="q">位置不確定</small>' : e.lo == null ? '<small class="q">地點不知道</small>' : (t => t ? `<small>${esc(t)}</small>` : '')(signOf(e));
-  const row = r => `<li class="pl"${s.i === r.j ? ' aria-current="true"' : ''}>${r.e?.lo != null ? `<button type="button" class="cover" data-pl="${r.j}" aria-label="${esc(r.e.n)}，在地圖上看"></button>` : ''}<span class="kd k${KORD.indexOf(r.k)}">${r.w}</span><div class="tx">${r.e ? `<b>${esc(r.e.n)}</b>${sg(r.e)}` : ''}<p>${esc(r.tx)} ${rlinks(r.ref)}</p></div>${r.e ? `<button type="button" class="to" data-go="${esc(r.e.key)}" aria-label="看${esc(r.e.n)}這個地方">${CHEV}</button>` : ''}</li>`;
+  const p = s.p, sg = e => `<small${unsure(e) || e.c === 0 ? ' class="q"' : ''}>${esc(nowIn(e))}</small>`;
+  const row = r => `<li class="pl"${s.i === r.j ? ' aria-current="true"' : ''}>${r.e?.lo != null ? `<button type="button" class="cover" data-pl="${r.j}" aria-label="${esc(nameOf(r.e))}，在地圖上看"></button>` : ''}<span class="kd k${KORD.indexOf(r.k)}">${r.w}</span><div class="tx">${r.e ? `<b>${esc(nameOf(r.e))}</b>${sg(r.e)}` : ''}<p>${esc(r.tx)} ${rlinks(r.ref)}</p></div>${r.e ? `<button type="button" class="to" data-go="${esc(r.e.key)}" aria-label="看${esc(nameOf(r.e))}的介紹">介紹${CHEV}</button>` : ''}</li>`;
   const way = { E: () => `<button type="button" class="chip" data-go="r=E">出埃及的路線</button>`, J: () => `<button type="button" class="chip" data-go="r=J">耶穌走過的地方</button>`, P: () => ofGroup('P').map(r => `<button type="button" class="chip" data-go="r=${r.k}">${r.n}</button>`).join('') }[p.way];
   return `<div class="ttl"><h2>${esc(p.n)}</h2><span class="ex">人物</span></div><p class="sub who">${esc(p.who)} ${rlinks(p.ref)}</p>${p.v.length ? `<p class="note">也叫：${p.v.map(esc).join('、')}</p>` : ''}<ol class="pls">${p.rows.map(row).join('')}</ol>${p.rel.length ? `<div class="sec"><h3>有關的人</h3><div class="chips">${p.rel.map(([q, w]) => chip(q, w)).join('')}</div></div>` : ''}${way ? `<div class="sec"><h3>走過的路</h3><div class="chips">${way()}</div></div>` : ''}`;
 }
@@ -616,7 +616,17 @@ const chap = (b, c) => byChapter.get(b * 1000 + c) || [];
 function nextChap(b, c, d) { for (let i = 0; i < 1300; i++) { c += d; if (c < 1) { b--; if (b < 0) return null; c = books[b].ch; } else if (c > books[b].ch) { b++; if (b > 65) return null; c = 1; } if (chap(b, c).length) return [b, c]; } return null; }
 /** name of the book and its chapters in one row: the whole book, or only one chapter */
 const headBook = (b, t, x, c) => { const B = books[b]; return `<div class="bkh"><div class="ttl"><h2>${t}</h2>${x ? `<span class="ex">${x}</span>` : ''}</div><div class="chs" role="group" aria-label="看整卷，或選一${unit(b)}"><button type="button" data-ch="0" aria-pressed="${!c}">整卷</button>${Array.from({ length: B.ch }, (_, i) => `<button type="button" data-ch="${i + 1}" aria-pressed="${c === i + 1}" ${chap(b, i + 1).length ? '' : 'class="no"'}>${i + 1}</button>`).join('')}</div></div>`; };
-const signOf = e => e.t === 'p' ? (e.sign && !e.sign.startsWith('湖') ? e.sign : e.same ? '' : e.co || '') : e.t === 'a' ? (e.today.length < 12 ? e.today : '') : '';
+/** where a place is today, in one or two words: the town, or else the country */
+const signOf = e => e.t === 'p' ? (e.sign && !e.sign.startsWith('湖') ? e.sign : e.co || '') : e.t === 'a' ? (e.today.length < 12 ? e.today : '') : '';
+/** the same in full, and never empty: the town and the country, or at least the country */
+const nowIn = e => {
+  if (e.t === 'c') return e.a && flat(e.a.n) !== flat(e.n) ? `現在叫${e.n}` : '現在的國家'; if (e.t === 'a') return e.short || e.today; if (e.t !== 'p') return e.co || '現在的名字';
+  if (e.c === 0) return '地點不知道'; if (e.sea) return e.sg ? `現在叫${e.sg}` : '現在也叫這個名字'; if (e.id === 'mount-hor-1') return '位置不確定，在以色列或約旦';
+  const m = /^(?:確切|確實)?位置(?:不知道|不確定)[，；](.+)$/.exec(e.today), h = (m ? m[1] : '').replace(/（.*?）/g, ''), hint = h.length > 16 && e.co ? '' : h, co = e.co && !hint.includes(e.co) ? e.co : '';
+  if (e.c === 1) return '位置不確定，' + (hint ? hint + (co ? '，' + co : '') : co ? '大概在' + co : e.today || '只是大概'); if (hint) return hint + (co ? '，' + co : '');
+  if (e.same) return e.co || '現在也叫這個名字'; const s = e.sign && !e.sign.startsWith('湖') ? e.sign : ''; return s ? s + (e.co && !s.includes(e.co) ? '，' + e.co : '') : e.co || e.today;
+};
+const nameOf = e => e.t === 'c' && e.a ? e.a.n : e.n; // the name in the Bible
 function cardVerses(s) {
   const B = books[s.b], l = chap(s.b, s.c).filter(([v]) => !s.v1 || (v >= s.v1 && v <= s.v2)), g = new Map(); for (const [v, e] of l) { if (!g.has(v)) g.set(v, []); if (!g.get(v).includes(e)) g.get(v).push(e); }
   const n = new Set(l.map(x => x[1])).size, u = unit(s.b), p = nextChap(s.b, s.c, -1), q = nextChap(s.b, s.c, 1), t = (r, w) => r ? `<button type="button" class="chip" data-vs="${books[r[0]].ab}${r[1]}">${w} ${books[r[0]].ab} ${r[1]}</button>` : '';
@@ -627,12 +637,12 @@ const runs = l => { const o = []; for (const c of l) { const r = o[o.length - 1]
 /** names that stand in a book but are not meant as a place on the map */
 const ASIDE = { 59: '5:13 的「巴比倫」，多半認為是指羅馬，所以沒有標。', 65: '「巴比倫大城」多半認為是比喻，所以沒有標。' };
 function cardBook(b) {
-  const B = books[b], l = inBook(b), u = unit(b), row = x => `<li><button type="button" data-go="${esc(x.e.key)}"><span class="mk"><i class="${dotcls(x.e)}"></i></span><span><b>${esc(x.e.n)}</b><small${unsure(x.e) || x.e.c === 0 ? ' class="q"' : ''}>${x.e.t === 'p' && x.e.c === 0 ? '地點不知道' : unsure(x.e) ? '位置不確定' : esc(signOf(x.e))}</small><span>第 ${runs(x.ch)}\u00a0${u}</span></span></button></li>`, N = 12;
+  const B = books[b], l = inBook(b), u = unit(b), row = x => `<li><button type="button" data-go="${esc(x.e.key)}"><span class="mk"><i class="${dotcls(x.e)}"></i></span><span><b>${esc(nameOf(x.e))}</b><small${unsure(x.e) || x.e.c === 0 ? ' class="q"' : ''}>${esc(nowIn(x.e))}</small><span>第 ${runs(x.ch)}\u00a0${u}</span></span></button></li>`, N = 12;
   return `${headBook(b, B.full, `${B.ch} ${u}`, 0)}<p class="sub">${l.length ? `整卷提到 ${l.length} 個地方　${l.length > 4 ? key_('d', '越大，提到越多次') : ''}` : '這卷書沒有提到地圖上的地名'}</p>${l.length ? `<ul class="stops bk">${l.slice(0, N).map(row).join('')}</ul>${l.length > N ? `<div class="pg"><button type="button" class="more" data-more>還有 ${l.length - N} 個</button></div><ul class="stops bk" hidden>${l.slice(N).map(row).join('')}</ul>` : ''}` : ''}${ASIDE[b] ? `<p class="note">${ASIDE[b]}</p>` : ''}${peopleIn(b)}`;
 }
 /** the books to choose from */
 const cardList = k => `<div class="ttl"><h2>${HALF[k]}</h2><span class="ex">${k === 'O' ? 39 : 27} 卷</span></div><p class="sub">選一卷書，看它提到哪些地方</p>${KINDS[k].map(([n, x, y]) => `<div class="sec"><h3>${n}</h3><div class="chips">${books.slice(x, y + 1).map(B => `<button type="button" class="chip" data-go="b=${B.ab}" ${inBook(B.i).length ? '' : 'disabled'}>${B.full}</button>`).join('')}</div></div>`).join('')}<p class="note">${k === 'N' ? '灰色的沒有提到地名。地圖的顏色是羅馬的省；放大以色列，看得到加利利、撒瑪利亞、猶太。' : '地圖的顏色是舊約時候的國；放大以色列，看得到各支派的地。'}</p>`;
-const cardScan = s => { const l = s.list; return `<div class="ttl"><h2>這段話裡的地名</h2></div><p class="sub">找到 ${l.length} 個，地圖上都亮起來了</p><ul class="stops">${l.map(e => { const m = e.t === 'c' ? '現在的國家' : e.sign || e.today || e.co || '', x = e.ev?.[0] || e.a?.ev?.[0]; return `<li><button type="button" data-go="${esc(e.key)}"><span class="mk"><i class="${dotcls(e)}"></i></span><span><b>${esc(e.n)}</b>${m ? `<small style="white-space:normal">${esc(m)}${e.co && e.sign ? '，' + esc(e.co) : ''}</small>` : ''}${x ? `<span>${esc(x[0])}</span>` : ''}</span></button></li>`; }).join('')}</ul>`; };
+const cardScan = s => { const l = s.list; return `<div class="ttl"><h2>這段話裡的地名</h2></div><p class="sub">找到 ${l.length} 個，地圖上都亮起來了</p><ul class="stops">${l.map(e => { const m = nowIn(e), x = e.ev?.[0] || e.a?.ev?.[0]; return `<li><button type="button" data-go="${esc(e.key)}"><span class="mk"><i class="${dotcls(e)}"></i></span><span><b>${esc(nameOf(e))}</b><small>${esc(m)}</small>${x ? `<span>${esc(x[0])}</span>` : ''}</span></button></li>`; }).join('')}</ul>`; };
 const dotted = r => r.legs.some(L => L.some(p => p.t === 'u'));
 /** "27 km from the stop before" */
 const wayLine = (r, i) => { const w = wayTo(r, i); return w ? `<p class="leg">${w.beg ? `從${esc(w.from.n)}${w.sea ? '坐船' : ''}` : w.sea ? `從上一站（${esc(w.from.n)}）坐船` : `離上一站（${esc(w.from.n)}）`}${w.say.replace(/約 (.+)$/, '約 <b>$1</b>')}${w.some ? '，有一段坐船' : ''}</p>` : ''; };
@@ -1008,4 +1018,4 @@ map.on('load', async () => {
 });
 addEventListener('resize', measure); window.visualViewport?.addEventListener('resize', measure); new ResizeObserver(measure).observe($('#top')); new ResizeObserver(() => measure()).observe(sheet); document.fonts.ready.then(() => { sprites.clear(); arrange(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').then(r => { const ok = () => { const p = $('#offst'); if (p) p.textContent = '這張地圖已經存好了，沒有網路也能看。'; }; if (r.active) ok(); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'activated') ok(); }); }); }).catch(() => { });
-window.__app = { one: () => { const w = stretch(); return w ? `${w.from.n}→${cur.r.stops[cur.i].n}` : ''; }, people, pill: () => pill, spot: () => !!sel?.of, at: k => { const e = E.get(k), q = map.project([e.lo, e.la]); return [q.x, q.y]; }, noName: p => p.rows.map(r => r.at || r.e).filter(e => e?.lo != null && !e.sea).map(e => itemOf.get(e.a || e)).filter((i, n, l) => l.indexOf(i) === n && !(i.on && i.on.a)).map(i => i.e.n).join('、'), arrange, draw, glow: () => JSON.stringify({ flashing, flashAt, hov: hov?.n }), books, inBook, tag: () => tag && { ...tag, px: tag.x * K.kx + K.x, py: tag.y * K.ky + K.y }, lookup, readRef, scan, ask, items, go, parse, places, areas, lands, routes, E, named, state: () => ({ mode, now: keyOf(now), sel: sel?.n, focus: focus ? [...focus].map(e => e.n) : null, on: [...onRoutes] }), shown: () => items.filter(i => i.on?.a).map(i => i.e.n) };
+window.__app = { nowIn, signOf, nameOf, one: () => { const w = stretch(); return w ? `${w.from.n}→${cur.r.stops[cur.i].n}` : ''; }, people, pill: () => pill, spot: () => !!sel?.of, at: k => { const e = E.get(k), q = map.project([e.lo, e.la]); return [q.x, q.y]; }, noName: p => p.rows.map(r => r.at || r.e).filter(e => e?.lo != null && !e.sea).map(e => itemOf.get(e.a || e)).filter((i, n, l) => l.indexOf(i) === n && !(i.on && i.on.a)).map(i => i.e.n).join('、'), arrange, draw, glow: () => JSON.stringify({ flashing, flashAt, hov: hov?.n }), books, inBook, tag: () => tag && { ...tag, px: tag.x * K.kx + K.x, py: tag.y * K.ky + K.y }, lookup, readRef, scan, ask, items, go, parse, places, areas, lands, routes, E, named, state: () => ({ mode, now: keyOf(now), sel: sel?.n, focus: focus ? [...focus].map(e => e.n) : null, on: [...onRoutes] }), shown: () => items.filter(i => i.on?.a).map(i => i.e.n) };
