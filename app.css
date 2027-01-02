@@ -321,8 +321,13 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
   #foot .chip[data-step="1"]:hover:not(:disabled){background:#164652}
   #toast{left:408px;transition:right .28s}
   :root{--rw:clamp(300px,27vw,420px)}
-  #read{left:auto;right:16px;top:16px;bottom:16px;height:auto;max-height:none;width:var(--rw);border-radius:14px;box-shadow:var(--lift);transform:translateX(calc(100% + 24px))}
-  .rg{display:none}
+  #read{left:auto;right:16px;top:16px;bottom:16px;height:auto;max-height:none;width:var(--rw);overflow:visible;border-radius:14px;box-shadow:var(--lift);transform:translateX(calc(100% + 24px))}
+  /* its left edge: pull it, and the text gets wider or narrower */
+  .rg{position:absolute;z-index:2;left:-9px;top:0;bottom:0;width:22px;height:auto;cursor:col-resize}
+  .rg span{width:5px;height:46px;margin:0 0 0 7px;transition:background .15s}
+  .rg:hover span,.widen .rg span{background:#a89e89}
+  .rg:focus-visible{outline:0}.rg:focus-visible span{background:var(--today)}
+  .widen,.widen *{cursor:col-resize!important;user-select:none!important;-webkit-user-select:none!important}.widen #ctl,.widen #toast{transition:none}
   .rh{min-height:54px;padding:10px 12px 9px 20px;cursor:auto;user-select:auto;-webkit-user-select:auto}.rh h2{font-size:21px}
   #rb{padding:8px 14px 20px 10px;font-size:17px}
   #rb p>i{line-height:32px}
