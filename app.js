@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = 'ef666f26';
+const V = 'bf78c1b4';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /* the colours of the map, by day and by night; C = the ones in use. Everything else on the page has its two sets in app.css. c = which of its two colours a land shows */
@@ -826,7 +826,7 @@ function go(s, push = true) {
   const over = rdOn && !wide.matches, stay = over && passageOf(s)[1], old = history.state || {};
   const k = '#' + encodeURI(keyOf(s)); if (push && (now || rdOn)) { const c = map.getCenter(); try { history.replaceState({ ...old, top: body.scrollTop, ...(rdOn ? { rt: rb.scrollTop } : {}), ...(now && seen_ ? { cam: [c.lng, c.lat, map.getZoom()] } : {}) }, ''); } catch { } } if (push) { if (now) depth++; level++; }
   try { history[push ? 'pushState' : 'replaceState']({ d: depth, l: level, ...(stay ? { rd: markOf(rd), ...(push ? {} : { own: old.own }) } : {}) }, '', k === '#' ? location.pathname : k); } catch { }
-  if (over && !stay) textOn(false, true); show(s);
+  if (over && !stay) textOn(false, true); show(s); tell(s);
 }
 addEventListener('popstate', e => {
   if (mute) { const f = mute; mute = null; return f(); } const st = e.state || {}, R = !wide.matches && st.rd, s = parse(location.hash); depth = st.d || 0; level = st.l || 0;
@@ -1114,7 +1114,7 @@ function setTall(h) { rdH = h; read.style.setProperty('--rh', h + 'px'); read.cl
 function sizeText(k, keep) { rdStep = k; setTall(Math.max(textStep('low'), textStep(k))); if (keep) try { localStorage.setItem('bible-map-text', JSON.stringify(k)); } catch { } }
 /** on a phone it is a step of its own, so that the back key puts it away; top: the line where it was */
 function openText(p, top = null) {
-  if (!p) return; const [t, sure] = passageOf(now); rdFor = sure ? t : ''; if (!rdOn) { rd = p; if (!wide.matches) { level++; try { history.pushState({ d: depth, l: level, rd: markOf(p), own: 1 }, ''); } catch { } } textOn(true); if (!wide.matches) read.focus({ preventScroll: true }); } load(p, top);
+  if (!p) return; const [t, sure] = passageOf(now); rdFor = sure ? t : ''; if (!rdOn) { rd = p; if (!wide.matches) { level++; try { history.pushState({ d: depth, l: level, rd: markOf(p), own: 1 }, ''); } catch { } } textOn(true); if (!wide.matches) read.focus({ preventScroll: true }); } load(p, top); tell('t');
 }
 /** put away, not thrown away: a small sign at the edge brings it back as it was */
 function closeText() {
@@ -1225,7 +1225,7 @@ const rowHtml = (r, i) => `<button type="button" class="row" role="option" id="o
 function suggest() {
   const v = q.value.trim(); $('#clr').hidden = !q.value; pick = -1; rowsNow = []; let h = '';
   if (!v) {
-    const r = recent().map(k => E.get(k)); h = `<p class="hint">打一個地名，地圖就移過去。也可以打人名、章節，或貼上一整段經文。</p><div class="try">${['希臘', '特羅亞', '耶洗別', '徒 16', '太 2'].map(t => `<button type="button" class="chip" data-q="${t}">${t}</button>`).join('')}</div>${r.length ? `<p class="hint">最近找過</p><div class="try">${r.map(e => chip(e)).join('')}</div>` : ''}`;
+    const r = recent().map(k => E.get(k)); h = `<p class="hint">打一個地名，地圖就移過去。也可以打人名、章節，或貼上一整段經文。</p><div class="try">${['以弗所', '希臘', '耶洗別', '徒 16', '太 2'].map(t => `<button type="button" class="chip" data-q="${t}">${t}</button>`).join('')}</div>${r.length ? `<p class="hint">最近找過</p><div class="try">${r.map(e => chip(e)).join('')}</div>` : ''}`;
   } else {
     const r = readRef(v); if (r) { const B = books[r.b]; rowsNow.push(r.bad ? { bad: 1, mk: 'v', ic: '經', n: B.full, d: `只有 ${B.ch} ${r.b === 18 ? '篇' : '章'}，點這裡選一章`, s: { t: 'b', b: r.b } } : r.c ? { mk: 'v', ic: '經', n: `${B.full} ${r.c}${r.v1 ? ':' + r.v1 + (r.v2 > r.v1 ? '–' + r.v2 : '') : r.b === 18 ? ' 篇' : ' 章'}`, d: (n => n ? `提到 ${n} 個地方，點這裡全部亮起來` : '沒有提到地圖上的地名')(new Set(chap(r.b, r.c).filter(([x]) => !r.v1 || (x >= r.v1 && x <= r.v2)).map(x => x[1])).size), s: { t: 'v', ...r } } : { mk: 'v', ic: '經', n: B.full, d: aBook(r.b), s: { t: 'b', b: r.b } }); }
     const l = scan(v), f = flat(v); if (!r && l.length > 1 && (f.length > 8 || /[，。、；,;\s]/.test(v))) rowsNow.push({ mk: 'v', ic: '文', n: `這段話裡的 ${l.length} 個地名`, d: l.slice(0, 6).map(e => e.n).join('、') + (l.length > 6 ? '…' : ''), s: { t: 's', txt: v, list: l } });
@@ -1303,7 +1303,51 @@ function repaint() {
 }
 { const b = $('#nite'), say = () => { b.setAttribute('aria-label', b.title = night ? '換成日間模式' : '換成夜間模式'); $('meta[name=theme-color]').content = SEA; };
   b.addEventListener('click', () => { dress(!night); document.documentElement.classList.toggle('night', night); try { night ? localStorage.setItem('bible-map-night', 1) : localStorage.removeItem('bible-map-night'); } catch { } say(); repaint(); }); say(); }
+/* the first visit: one sentence about what this map is for, shown with real places on the map itself, and three ways to begin. Nobody has to watch anything: one press and he is there */
+const hello = (() => {
+  const d = $('#hello'), flip = d.querySelector('.flip'), pin = d.querySelector('.pin'), hp = d.querySelector('.hp'), KEY = 'bible-map-hello', L = [['p=ephesus', '土耳其的塞爾丘克'], ['p=corinth', '希臘的科林斯'], ['p=nineveh', '伊拉克的摩蘇爾'], ['p=joppa', '以色列的雅法']];
+  let t1, t2, n = 0, seen = false; try { seen = !!localStorage.getItem(KEY); } catch { seen = true; }
+  const turn = () => {
+    const [k, w] = L[n % L.length], e = E.get(k), r = hp.getBoundingClientRect(), x = wide.matches ? (r.right + innerWidth) / 2 : innerWidth / 2, y = wide.matches ? innerHeight / 2 : Math.max(topEnd() + 40, (topEnd() + r.top) / 2);
+    pin.classList.remove('on'); flip.classList.toggle('off', n > 0); atHome = false; again = null;
+    const o = { center: [e.lo, e.la], zoom: wide.matches ? 6.4 : 6, offset: [x - innerWidth / 2, y - innerHeight / 2] }; calm.matches ? map.jumpTo({ center: o.center, zoom: o.zoom }) : map.flyTo({ ...o, duration: n ? 2000 : 1500 });
+    t1 = setTimeout(() => { const q = map.project([e.lo, e.la]); pin.style.left = q.x + 'px'; pin.style.top = q.y + 'px'; pin.classList.add('on'); flip.querySelector('b').textContent = e.n; flip.querySelector('span').textContent = w; flip.classList.remove('off'); }, calm.matches ? 50 : n ? 2050 : 1550);
+    if (++n < 5 && !calm.matches) /* each of them once, and then it is quiet */ t2 = setTimeout(turn, 5200);
+  };
+  const open = () => { if (d.open) return; n = 0; d.showModal(); hp.focus({ preventScroll: true }); turn(); };
+  const done = f => { clearTimeout(t1); clearTimeout(t2); pin.classList.remove('on'); map.stop(); d.close(); if (f) f(); else goHome(); };
+  d.addEventListener('close', () => { clearTimeout(t1); clearTimeout(t2); seen = true; try { localStorage.setItem(KEY, 1); } catch { } }); d.addEventListener('cancel', e => { e.preventDefault(); done(); });
+  d.addEventListener('click', e => {
+    const b = e.target.closest('button'), k = b?.dataset.h; if (!b) { // beside it: that is the map, with its own buttons, and they do what they always do
+      if (e.target.closest('.hp')) return; done(); const x = document.elementFromPoint(e.clientX, e.clientY)?.closest('#top button,#q,#ctl button,#sup button'); return x && (x === q ? q.focus() : x.click());
+    }
+    if (k === 'q') done(() => { goHome(); q.focus(); }); else if (k === 'r') done(() => go({ ...way(partsOf('P')[0], 0), move: 1 })); else if (k === 'v') done(() => { go({ ...parse('v=徒 16'), move: 1 }); openText(toRef('徒 16')); }); else done();
+  });
+  /* only on the bare map: not for somebody who comes with a link to a place, and not while he is already at work */
+  return { open, first: () => { if (!seen && !now && !about.open && !rdOn && document.activeElement !== q && !q.value) open(); } };
+})();
+/* and one thing to know about what is open now, each of them only once: [what it says, what it points at (or nothing), when it may be said, under it] */
+const tell = (() => {
+  const t = $('#tell'), KEY = 'bible-map-told', both = () => wide.matches || !rdOn, kind = s => !s ? '' : s.t === 'r' && s.i != null ? 's' : s.t;
+  const T = {
+    e: ['點地圖上別的地名，也有介紹', null, both], r: ['點地圖上的號碼，看那裡發生什麼事', null, both], s: ['按「下一站」，跟著他往下走', () => foot.querySelector('[data-step="1"]'), both],
+    v: ['按「讀經文」，整章就出來', () => body.querySelector('[data-rd]'), () => !rdOn], t: ['經文裡的地名可以點，地圖會指給你看', () => { const r = rb.getBoundingClientRect(); return [...rb.querySelectorAll('.nm[data-go^="p="]')].find(a => { const q = a.getBoundingClientRect(); return q.top > r.top && q.bottom < r.bottom - 60; }); }, () => rdOn, 1]
+  };
+  let told = [], a, b; try { told = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { } const off = () => { clearTimeout(a); clearTimeout(b); t.hidden = true; };
+  addEventListener('pointerdown', off, true); addEventListener('resize', off); addEventListener('keydown', off, true); rb.addEventListener('scroll', () => { if (!t.hidden) off(); }, { passive: true });
+  return s => {
+    off(); const k = s === 't' ? s : kind(s); if (!T[k] || told.includes(k)) return;
+    a = setTimeout(() => {
+      const [w, f, ok, under] = T[k], e = f && f(), c = sheet.getBoundingClientRect(); if ((k !== 't' && kind(now) !== k) || !ok() || $('dialog[open]') || !sug.hidden || (f && !e)) return; const r = e && e.getBoundingClientRect(); if (r && (r.bottom > innerHeight - 4 || !r.width)) return;
+      t.textContent = w; t.className = !e ? 'flat' : under ? 'under' : ''; t.hidden = false; const W = t.offsetWidth, H = t.offsetHeight;
+      const x = r ? r.left + r.width / 2 : wide.matches ? (c.right + (rdOn && !win() ? read.getBoundingClientRect().left : innerWidth)) / 2 : innerWidth / 2, L = Math.max(16, Math.min(innerWidth - W - 16, x - W / 2));
+      t.style.left = L + 'px'; t.style.top = (r ? under ? r.bottom + 11 : r.top - H - 12 : (wide.matches ? innerHeight - 28 : c.top) - H - 12) + 'px'; t.style.setProperty('--ax', Math.max(16, Math.min(W - 16, x - L)) + 'px');
+      told.push(k); try { localStorage.setItem(KEY, JSON.stringify(told)); } catch { } b = setTimeout(off, 7000);
+    }, 1900);
+  };
+})();
 const about = $('#about');
+$('#toagain').addEventListener('click', () => { about.close(); if (rdOn) closeText(); if (now) leave(); setTimeout(hello.open, 350); });
 $('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">人</i></span><span>打人名：<b>耶洗別</b>、<b>亞伯拉罕</b>，或從上面的<b>人物</b>選一位。卡片上有家鄉、住過的地方、大事和過世的地方；點一行，地圖就指到那裡。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">卷</i></span><span>上面的<b>新約</b>、<b>舊約</b>：選一卷書，整卷提到的地方會閃三秒，地圖留在你原來看的地方；想靠近看，按<b>集中看</b>。再點一章，就只看那一章。</span></li><li><span class="mk"><i class="v">讀</i></span><span>讀經文：按<b>讀經文</b>，或點卡片上的章節，經文就出來，那幾節用底色標出來。經文裡的地名、人名都可以點，點一下就有介紹。<span class="wd">拉經文的左緣，可以調寬、調窄；按住經文最上面那一列，可以拉出來放到任何地方，拉回最右邊就靠回去。看完按<b>收起</b>，要再看，按右邊的<b>經文</b>。</span><span class="nr">拉上緣的橫線，可以調高、調低。往右推，或按<b>收起</b>，就縮成右邊的小圖示，點一下再回來。</span></span></li><li><span class="mk"><i class="v">字</i></span><span>經文的字太小或太大：按經文上面的 <b>A−</b>、<b>A+</b>。下次打開還是一樣大。</span></li><li><span class="mk"><i class="v">夜</i></span><span>晚上看：按最上面的<b>月亮</b>，整張地圖和經文都變暗，不刺眼；再按<b>太陽</b>就變回來。</span></li><li class="ms"><span class="mk"><i class="v">滑</i></span><span>滑鼠移到卡片或經文裡的地名，地圖上那個地方就亮起來；移開就不亮。</span></li><li><span class="mk"><i class="v">路</i></span><span>路線圖有 ${WAYS.length} 個人：上面的<b>耶穌</b>、<b>保羅</b>，還有<b>人物</b>裡的亞伯拉罕、摩西、大衛、彼得等等，用法都一樣。點哪一段，就只看那一段；按<b>全選</b>，整條路一起看，再按一次就全部取消。按<b>人物卡</b>，可以換到他的介紹，再按<b>路線圖</b>就換回來。想靠近看，按<b>集中看</b>。點一站，或點那條線，就寫出那一段幾公里，其他段會變淡；再點一次就恢復。也可以打一件事，例如<b>過紅海</b>、<b>水變酒</b>、<b>獅子坑</b>。</span></li><li><span class="mk"><i class="v">拉</i></span><span>下面的說明擋到地圖：往下拉就變短，往上拉就變長。拉到最短也不會關掉，按 ✕ 才會關。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span><span class="dy">黑色</span><span class="nt">白色</span>的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed var(--border)"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖和整本經文會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、每個人走的路線，還有耶路撒冷那時候的城牆，都只是大概。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。經文用的是 1919 年的和合本，有些地名寫得不一樣，例如大馬色就是大馬士革，點了一樣找得到。有 ${places.length} 個地點，只有少數地名沒有收進來。</p><h3>資料來源</h3><p class="src">經文：和合本（1919），文字取自 Open Bibles（公有領域），和其他電子版逐節對照過，用字改成現在的寫法。經文裡的人名是哪一位：用 STEPBible.org 的 TIPNR（CC BY 4.0）和 Theographic（CC BY-SA 4.0）逐節核對過。地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。耶路撒冷的舊城牆和汲淪溪：© OpenStreetMap 貢獻者（ODbL）。地圖程式：MapLibre GL JS。</p>`;
 $('#help').addEventListener('click', () => { hideSug(); about.showModal(); }); $('#abx').addEventListener('click', () => about.close()); about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
@@ -1327,7 +1371,7 @@ map.on('render', draw); map.on('move', later); map.on('moveend', () => { clearTi
 map.on('resize', () => { size(); measure(); arrange(); });
 const ready = Promise.race([Promise.all([document.fonts.load('700 16px "BM Serif"', '聖經地圖'), document.fonts.load('500 16px "BM Serif"', '希臘')]), new Promise(r => setTimeout(r, 2500))]);
 map.on('load', async () => {
-  await ready; map.getCanvasContainer().after(over); size(); lens(); measure(); arrange(); const s = location.search.includes('q=') ? ask(new URLSearchParams(location.search).get('q')) : parse(location.hash); if (s) show({ ...s, move: 1 }); clearTimeout(slow); $('#load').classList.add('off'); setTimeout(() => $('#load')?.remove(), 300); mountains(); window.__ready = true;
+  await ready; map.getCanvasContainer().after(over); size(); lens(); measure(); arrange(); const s = location.search.includes('q=') ? ask(new URLSearchParams(location.search).get('q')) : parse(location.hash); if (s) show({ ...s, move: 1 }); clearTimeout(slow); $('#load').classList.add('off'); setTimeout(() => $('#load')?.remove(), 300); mountains(); window.__ready = true; if (!location.hash && !location.search) setTimeout(hello.first, 300);
 });
 addEventListener('resize', measure); window.visualViewport?.addEventListener('resize', measure); new ResizeObserver(measure).observe($('#top')); new ResizeObserver(() => measure()).observe(sheet); document.fonts.ready.then(() => { sprites.clear(); arrange(); });
 /* kept on the phone: first the map, then, when everything else is done, all 66 books */

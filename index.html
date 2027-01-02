@@ -20,7 +20,7 @@
 <link rel="icon" href="icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="fonts/serif-b.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=ef666f26">
+<link rel="stylesheet" href="app.css?v=bf78c1b4">
 </head>
 <body>
 <div id="map" role="application" aria-label="聖經地圖，可以拖動和放大"></div>
@@ -82,11 +82,26 @@
 <div id="toast" role="status" hidden></div>
 <div id="load"><p>地圖準備中</p></div>
 
+<dialog id="hello" aria-labelledby="heh">
+  <i class="pin" aria-hidden="true"></i>
+  <div class="hp" tabindex="-1">
+    <h2 id="heh">聖經裡的地方，<br>現在在哪裡？</h2>
+    <div class="flip" aria-hidden="true"><p><small>聖經裡</small><b>以弗所</b></p><svg class="ic" viewBox="0 0 24 24"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></svg><p><small>現在</small><span>土耳其的塞爾丘克</span></p></div>
+    <p class="hs">一千多個聖經地點，附和合本全文。<br>免費，不用註冊，開過一次沒網路也能看。</p>
+    <div class="hb">
+      <button type="button" data-h="q"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 21 21"/></svg><span><b>找一個地方</b><small>打「以弗所」，看它現在在哪一國</small></span></button>
+      <button type="button" data-h="r"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="18.5" r="2.6"/><circle cx="18.5" cy="5.5" r="2.6"/><path d="M8.3 18.5H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7"/></svg><span><b>跟著保羅走一遍</b><small>從第一站開始，一站一站往下看</small></span></button>
+      <button type="button" data-h="v"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C9.8 5 6.9 4.6 3.5 5v13.3c3.4-.4 6.3 0 8.5 1.6 2.2-1.6 5.1-2 8.5-1.6V5c-3.4-.4-6.3 0-8.5 1.6zM12 6.6v13.3"/></svg><span><b>讀一章經文</b><small>邊讀使徒行傳 16 章，邊看地圖</small></span></button>
+    </div>
+    <button type="button" id="heskip">直接看地圖</button>
+  </div>
+</dialog>
+<div id="tell" role="status" hidden></div>
 <dialog id="about" aria-labelledby="abt">
   <div class="dh"><h2 id="abt">怎麼用這張地圖</h2><button type="button" id="abx" aria-label="關閉"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div class="dc" id="abc"></div>
+  <div class="dc" id="abc"></div><div class="df"><button type="button" class="chip" id="toagain">再看一次開始畫面</button></div>
 </dialog>
 <noscript><p style="padding:2em">這個地圖需要打開瀏覽器的 JavaScript 才能看。</p></noscript>
-<script type="module" src="app.js?v=ef666f26"></script>
+<script type="module" src="app.js?v=bf78c1b4"></script>
 </body>
 </html>

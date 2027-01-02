@@ -329,6 +329,30 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 #load.off{opacity:0;pointer-events:none}
 
 /* how to use */
+/* the first visit: what this map is for, over the map itself, and three ways to begin */
+#hello{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:var(--ink);overflow:hidden}#hello::backdrop{background:none}
+.hp{position:absolute;left:0;right:0;bottom:0;max-height:calc(100% - 20px);overflow:auto;padding:24px 22px calc(10px + var(--sb));border-radius:22px 22px 0 0;background:var(--page);box-shadow:var(--rise);outline:0}
+#hello[open] .hp{animation:up .45s cubic-bezier(.2,.8,.3,1)}@keyframes up{from{transform:translateY(40px);opacity:0}}
+.hp h2{font:700 29px/1.32 var(--serif)}
+.flip{display:flex;align-items:flex-end;gap:14px;margin-top:13px;white-space:nowrap}.flip small{display:block;color:var(--sub);font-size:13px;line-height:1.5}.flip :is(b,span){display:block;min-width:63px;font:700 21px/1.35 var(--serif)}.flip span{color:var(--today)}.flip .ic{flex:none;width:19px;height:28px;color:var(--sub)}
+.flip :is(b,span){transition:opacity .3s,transform .3s}.flip.off :is(b,span){opacity:0;transform:translateY(7px)}.flip span{transition-delay:.25s}.flip.off span{transition-delay:0s}
+.hs{margin-top:11px;color:var(--sub);font-size:16px;line-height:1.6}
+.hb{display:grid;gap:8px;margin-top:15px}.hb button{display:flex;align-items:center;gap:14px;min-height:60px;padding:8px 16px;border-radius:14px;background:var(--soft);text-align:left}.hb .ic{flex:none;width:23px;height:23px;color:var(--teal)}
+.hb b{display:block;font-size:17px;font-weight:600;line-height:1.35}.hb small{display:block;color:var(--sub);font-size:14px;line-height:1.4}
+.hb button:first-child{background:var(--btn);color:var(--on)}.hb button:first-child :is(.ic,small){color:inherit}.hb button:first-child small{opacity:.85}
+#heskip{display:block;min-height:46px;margin:4px auto 0;padding:0 20px;color:var(--sub);font-size:16px}
+.pin{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px var(--page);opacity:0;transition:opacity .25s}.pin.on{opacity:1}
+.pin.on::after{content:"";position:absolute;inset:-3px;border-radius:50%;box-shadow:0 0 0 3px var(--red);animation:tap 1.8s ease-out infinite}@keyframes tap{from{opacity:.9;transform:scale(.9)}to{opacity:0;transform:scale(3.2)}}
+@media (min-width:860px){.hp{left:16px;right:auto;bottom:auto;top:calc(var(--hh,108px) + 10px);width:420px;max-height:calc(100% - var(--hh,108px) - 26px);padding:26px 26px 10px;border-radius:16px;box-shadow:var(--deep)}}
+@media (max-width:340px){.flip :is(b,span){font-size:19px}.flip{gap:10px}}
+@media (max-height:700px) and (max-width:859px){.hp{padding-top:18px}.hp h2{font-size:25px}.flip{margin-top:9px}.hs{margin-top:7px;font-size:15px;line-height:1.5}.hb{gap:7px;margin-top:11px}.hb button{min-height:53px;padding-block:6px}#heskip{min-height:42px}}
+@media (max-height:600px) and (max-width:859px){.hs{display:none}}
+@media (max-height:480px) and (orientation:landscape) and (max-width:859px){.hp[tabindex]{display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto 1fr auto;column-gap:24px;padding-top:16px}.hb{grid-column:2;grid-row:1/4;margin:0}#heskip{margin:0;padding:0;justify-self:start}}
+/* one thing to know, at the moment when it is of use */
+#tell{position:absolute;z-index:34;max-width:min(330px,calc(100vw - 32px));padding:10px 16px;border-radius:12px;background:var(--btn);color:var(--on);font-size:16px;font-weight:600;line-height:1.5;box-shadow:var(--deep);pointer-events:none;animation:up .35s}
+#tell::after{content:"";position:absolute;left:var(--ax,50%);bottom:-6px;width:14px;height:14px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:2px}#tell.flat::after{display:none}#tell.under::after{top:-6px;bottom:auto}
+@media (prefers-reduced-motion:reduce){.hp,.pin::after,#tell{animation:none!important}}
+.df{padding:10px 22px calc(14px);border-top:1px solid var(--line)}.df .chip{width:100%;justify-content:center;min-height:44px}
 #about{border:0;border-radius:16px;padding:0;background:var(--page);color:var(--ink);width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - var(--st) - var(--sb) - 24px);overflow:hidden;box-shadow:var(--deep)}
 #about[open]{display:flex;flex-direction:column}
 #about::backdrop{background:var(--shade)}
