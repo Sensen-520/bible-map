@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '6e53d092';
+const V = 'd9112786';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -653,7 +653,7 @@ function cardAt(s) {
 }
 const routeOf = k => routes.find(r => r.k === k), groupOf = k => k in TRIP ? k : routeOf(k)?.g || 'P';
 /** where it is today, in small letters beside the name; never empty */
-const todayOf = t => t.td || (!t.p ? '' : t.p.city ? '耶路撒冷' : nowIn(t.p) === t.p.n || t.p === JER ? '現在也叫這個名字' : nowIn(t.p));
+const todayOf = t => t.td || (!t.p ? '' : t.p.city ? '耶路撒冷' : t.p.t === 'c' || nowIn(t.p) === t.p.n || t.p === JER ? '現在也叫這個名字' : nowIn(t.p));
 const stopNow = t => `<small${t.p && !t.td && unsure(t.p) ? ' class="q"' : ''}>${esc(todayOf(t))}</small>`;
 const BOAT = r => r.g === 'SO' ? '，有一段走海路' : '，有一段坐船';
 const stopRow = (r, t) => `<li><button type="button" data-st="${r.k}.${t.i}" style="--c:${r.col}" aria-current="${!!cur && cur.r === r && cur.i === t.i}"><span class="k">${t.no}</span><span><b>${esc(t.n)}</b>${stopNow(t)}<span>${esc(t.tx)} ${t.v.split('；').map(x => `<em>${esc(x)}</em>`).join('；')}</span></span></button></li>`;
