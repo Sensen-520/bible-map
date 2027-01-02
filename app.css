@@ -288,6 +288,10 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 #ctl .ic{width:18px;height:18px}
 @media (hover:none) and (pointer:coarse){#ctl #zin,#ctl #zout{display:none}#ctl #home{box-shadow:none}} /* two fingers do it */
 
+/* small print in the corner, as on a printed map; only while nothing is being read */
+#sup{position:absolute;z-index:9;left:4px;bottom:calc(var(--sb) + 6px);min-height:44px;padding:0 10px;display:flex;align-items:center;color:#3f5a60;font:500 13px/1 var(--sans);letter-spacing:.03em;text-decoration:none;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 5px #fff,0 0 7px #fff;transition:opacity .2s}
+#sheet:not([hidden])~#sup,.reading #sup{opacity:0;visibility:hidden;pointer-events:none}
+@media (min-width:860px){#sup{left:10px;bottom:10px;font-size:13.5px}#sup:hover{color:var(--teal);text-decoration:underline;text-underline-offset:4px}}
 #toast{position:absolute;z-index:28;left:16px;right:16px;margin:0 auto;width:fit-content;top:calc(var(--hh,108px) + 10px);background:rgba(38,34,29,.86);color:#fff;padding:8px 14px;border-radius:10px;font-size:13.5px;line-height:1.5;text-align:center}
 #load{position:absolute;inset:0;z-index:15;display:grid;place-items:center;background:var(--sea);transition:opacity .25s;font:700 18px/1 var(--serif);color:#3b7c89}
 #load .fail{font:500 16px/1.8 var(--sans);text-align:center;padding:0 24px;color:var(--ink)}
@@ -308,10 +312,6 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .dc li{padding:4px 0;display:flex;gap:12px;align-items:flex-start}
 .dc li>.mk{flex:none;width:24px;display:grid;place-items:center;height:26px}
 .dc .src{font-size:13px;color:var(--sub);line-height:1.7}
-.df{flex:none;display:flex;align-items:center;gap:14px;padding:10px 16px 10px 22px;border-top:1px solid var(--line)}
-.df p{flex:1;font-size:14px;line-height:1.5;color:var(--sub)}
-.df .chip{flex:none;min-height:44px;padding:4px 22px;background:var(--teal);color:#fff;font-weight:600;text-decoration:none}
-.df .chip:hover,.df .chip:active{background:#164652!important}
 
 @media (min-width:860px){
   #top{left:16px;right:auto;width:376px;top:16px}

@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '6c9b1205';
+const V = 'c4e51ecf';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -323,8 +323,8 @@ function arrange() {
   const free = (x, y, w, h, own, dot) => { for (const b of box) if ((!own || b[4] !== own) && !(dot && b[5]) && x < b[2] && x + w > b[0] && y < b[3] && y + h > b[1]) return false; return true; };
   // the part of the map that is not covered; once the map is still, names turn to the side where they are not cut off
   const still = !map.isMoving(), vx0 = wide.matches ? 402 : 0, vx1 = VW - side(), vy0 = wide.matches ? 0 : topEnd(), vy1 = VH - lap();
-  const cr = still && $('#ctl').getBoundingClientRect(), wr = still && win(), out = (X, Y, w, h) => X + w <= vx0 || X >= vx1 || Y + h <= vy0 || Y >= vy1,
-    inside = (X, Y, w, h, x = -1e4, y = 0) => !still || (!(X < cr.right + 4 && X + w > cr.left - 4 && Y < cr.bottom + 4 && Y + h > cr.top - 4) && !(wr && X < wr.r + 3 && X + w > wr.l - 3 && Y < wr.b + 3 && Y + h > wr.t - 3 && !(x > wr.l && x < wr.r && y > wr.t && y < wr.b)) && ((out(X, Y, w, h) && (x < vx0 - 4 || x > vx1 + 4 || y < vy0 - 4 || y > vy1 + 4)) || (X >= vx0 + 3 && X + w <= vx1 - 3 && Y >= vy0 + 2 && Y + h <= vy1 - 2)));
+  const cr = still && $('#ctl').getBoundingClientRect(), wr = still && win(), sr = still && sheet.hidden && $('#sup').getBoundingClientRect() /* names keep away from the small print in the corner */, out = (X, Y, w, h) => X + w <= vx0 || X >= vx1 || Y + h <= vy0 || Y >= vy1,
+    inside = (X, Y, w, h, x = -1e4, y = 0) => !still || (!(sr && X < sr.right - 4 && X + w > sr.left && Y < sr.bottom - 8 && Y + h > sr.top + 8) && !(X < cr.right + 4 && X + w > cr.left - 4 && Y < cr.bottom + 4 && Y + h > cr.top - 4) && !(wr && X < wr.r + 3 && X + w > wr.l - 3 && Y < wr.b + 3 && Y + h > wr.t - 3 && !(x > wr.l && x < wr.r && y > wr.t && y < wr.b)) && ((out(X, Y, w, h) && (x < vx0 - 4 || x > vx1 + 4 || y < vy0 - 4 || y > vy1 + 4)) || (X >= vx0 + 3 && X + w <= vx1 - 3 && Y >= vy0 + 2 && Y + h <= vy1 - 2)));
   // well-known towns keep their dot free, so that the name of a neighbour does not hide them
   for (const [it, x, y] of C) if (it.k === 'dot') { if (focus?.has(it.e)) { if (!whole_ || (focus.size < 16 && free(x - 2, y - 2, 4, 4, it.e))) box.push([x - 7, y - 7, x + 7, y + 7, it.e]); /* in a book with many places the names come first */ } else if (it.e.rank < 70) box.push([x - 4, y - 4, x + 4, y + 4, it.e, 1]); }
   // journeys: the numbers are always there, so names make room for them
