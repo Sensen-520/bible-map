@@ -1,9 +1,17 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = 'c146dab9';
+const V = 'ef666f26';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
+/* the colours of the map, by day and by night; C = the ones in use. Everything else on the page has its two sets in app.css. c = which of its two colours a land shows */
+const DAY = { ink: '#26221d', today: '#2f649f', paper: '#fffdf8', sea: '#c4dce0', land: '#f5f0e5', red: '#b5402a', brown: '#7f563c', water: '#3b7c89', near: '#756c5d', asked: '#8c3a22', big: '#5f83ab', dot: '#4a4038', hill: '#8d7158', on: '#fff', tag: '#fff', haze: '255,253,248', wet: 'rgba(213,230,233,.9)', shoal: ['#d0e4e7', '#dcebed'], river: '#a3c9d1', shore: '#86abb3', coast: '#86a7ae', border: '#9db0c4', city: '#efe0c6', temple: '#dfc79c', brook: '#93bfc8', old: '#5f83ab', wall: '#a07a50', relief: 1, c: 'c' };
+const NIGHT = { ink: '#f2ecdf', today: '#8fbdf0', paper: '#12191d', sea: '#14222a', land: '#2b2f31', red: '#f0836f', brown: '#dcb08a', water: '#86c3d0', near: '#a69d8d', asked: '#f5a189', big: '#83a3c9', dot: '#d9cfbd', hill: '#c8a585', on: '#10181c', tag: '#1b2429', haze: '17,23,27', wet: 'rgba(22,37,46,.9)', shoal: ['#1a2d37', '#21363f'], river: '#3d6675', shore: '#45707e', coast: '#4b7380', border: '#66788c', city: '#4b4230', temple: '#6b5a36', brook: '#3d6675', old: '#7fa3cc', wall: '#c9a273', relief: .5, c: 'n' };
+let night = document.documentElement.classList.contains('night'), C, INK, TODAY, PAPER, SEA, LAND, RED, BROWN, WATER;
+const dress = on => { night = on; C = on ? NIGHT : DAY; ({ ink: INK, today: TODAY, paper: PAPER, sea: SEA, land: LAND, red: RED, brown: BROWN, water: WATER } = C); }; dress(night);
+/** the colours of the ways, as they shine at night */
+const GLOW = { '#b3261a': '#f0836f', '#1f5fa8': '#7fb2ee', '#2b7a45': '#7cc793', '#7a3f98': '#c79be0', '#8a5a17': '#dba85c', '#6a4c93': '#b9a0e6', '#a8501c': '#eb9a62', '#1c6e7d': '#69bccb', '#1c5563': '#7fc1cf' }, hueOf = c => night ? GLOW[c] || mix(c, '#ffffff', .42) : c;
+/** the colour of a way in a card, for both: app.css takes the one that is needed */
+const two = (c, k = 'c') => `--${k}:${c};--${k}n:${GLOW[c] || mix(c, '#ffffff', .42)}`;
 const SERIF = '"BM Serif","Noto Serif TC","Source Han Serif TC","Songti TC",PMingLiU,serif';
 const SANS = '-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif';
 const wide = matchMedia('(min-width:860px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -128,13 +136,15 @@ const fc = features => ({ type: 'FeatureCollection', features });
 /** the same colour, but quiet: less strong, then mixed with the colour of the land */
 const soft = (c, t = .3) => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), y = .3 * r + .59 * g + .11 * b, q = v => Math.round(Math.min(255, (v * .74 + y * .26) * .55 + 255 * .45 - 14)).toString(16).padStart(2, '0');
-  return mix('#' + q(r) + q(g) + q(b), LAND, Math.min(.8, t + .12));
+  return mix('#' + q(r) + q(g) + q(b), DAY.land, Math.min(.8, t + .12));
 };
+/** and the same colour at night: a little of it on dark land */
+const dusk = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), y = .3 * v[0] + .59 * v[1] + .11 * v[2]; return mix(NIGHT.land, '#' + v.map(a => Math.round(Math.max(0, Math.min(255, y + (a - y) * 3.6 - 10))).toString(16).padStart(2, '0')).join(''), .24); };
 const NTC = { asia: '#f2b183', gal: '#c9d67f', bith: '#b9b5e3', pont: '#d9b6dc', capp: '#ecd37a', lyc: '#f1c4b4', pam: '#f0a9b0', cil: '#a5d6ae', syr: '#f3c46f', jud: '#dcd98c', cyp: '#eab38f', cre: '#d9c06a', mac: '#a9d08d', ach: '#f6dc86' };
 const DIC = { gal: '#bcd98c', sam: '#f6d784', jud: '#f2ab86', dec: '#c7bbe6', per: '#9fd3b8', phi: '#ecc3dc', pho: '#dccf98', idu: '#e3c39c' };
 const OTC = { egy: '#f3d06a', cus: '#d9b27a', mid: '#e6bd95', arm: '#f0b98f', pad: '#d8c4e6', ass: '#ee9a7c', bab: '#a9b0e4', ela: '#f3b6c2', med: '#8fd0b4', per: '#a9d57f', arr: '#c9c2a0' };
 const TRC = { 猶大: '#dd9468', 便雅憫: '#a68bc9', 但: '#8ccbd0', 以法蓮: '#78a85c', 瑪拿西: '#c6d684', 以薩迦: '#ecc458', 西布倫: '#df7f73', 亞設: '#cf9cc2', 拿弗他利: '#93b7e0', 流便: '#aebccb', 迦得: '#e6b893', 瑪拿西東: '#c6d684', 西緬: '#f2cf8f' };
-const tint = (ref, c, f = 0) => feat(shape(ref), { c, f });
+const tint = (ref, c, f = 0) => feat(shape(ref), { c, n: dusk(c), f });
 const src = data => ({ type: 'geojson', data, maxzoom: 10, tolerance: .3, buffer: 128 });
 /** the lands of the Old Testament behind somebody's way: those that were there already in his time; home = Canaan, one kingdom or two */
 const old_ = (more, home) => { const m = new Set(('egy arm pad ass bab ela arr ' + more).split(' ')); return src(fc([...Object.entries(OTC).filter(([k]) => m.has(k)).map(([k, c]) => tint('ot:' + k, soft(c, .12))), ...(home === 'can' ? [tint('kn:can', soft('#cfdc7c', .1))] : [tint('kn:one', soft('#cfdc7c', .1)), home === 'two' && tint('kn:jda', soft('#e9a97d', .12))]), m.has('pho') && tint('dist:pho', soft(DIC.pho, .12)), m.has('amm') && tint('g:Ammon', soft('#cdb7dc', .15)), m.has('moa') && tint('g:Moab 1', soft('#e6cf7f', .15)), m.has('edo') && tint('g:Edom', soft('#dba886', .15)), tint('t:PHI', soft('#d9a3a0', .15)), m.has('she') && tint('g:Sheba 1', soft('#cdb7dc', .15))].filter(f => f?.geometry))); };
@@ -142,7 +152,7 @@ const TINTS = ['all', 'N', 'O', 'J', 'W', 'A', 'C', 'K', 'P'];
 const ew = (w, k = 1) => ['interpolate', ['exponential', 1.25], ['zoom'], 3, w * .3 * k, 5, w * .55 * k, 7, w * .95 * k, 10, w * 1.5 * k];
 const RIVER = { nile: ['Nile', 'El Bahr el Abyad', 'Damietta Branch', 'Rosetta Branch'], euph: ['Euphrates', 'Firat', 'Al Furat', 'Shatt al Arab', 'Shatt al Hillah'], tigr: ['Tigris', 'Dicle', 'Shatt al Arab'], jord: ['jordan'], jabb: ['jabbok'], arno: ['arnon'], kish: ['kishon'] };
 const LAKE = { salt: 'salt', galil: 'galilee' };
-const rows = [[34, '#d0e4e7', 26], [13, '#dcebed', 9]]; // the sea gets a little lighter towards the coast
+const rows = [[34, 26], [13, 9]]; // the sea gets a little lighter towards the coast
 const cross = (a, b) => ['interpolate', ['linear'], ['zoom'], 7, ['case', ['==', ['get', 'f'], 1], a, 1], 7.5, ['case', ['==', ['get', 'f'], 1], b, 1]];
 const pairs = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; }, near0 = k => ['interpolate', ['linear'], ['zoom'], 11.9, 0, 12.6, k];
 const style = {
@@ -164,38 +174,40 @@ const style = {
     jer: { type: 'geojson', maxzoom: 15, tolerance: .1, data: fc([...['city', 'temple'].map(k => feat({ type: 'Polygon', coordinates: [pairs(db.city[k])] }, { k })), ...['temple', 'old', 'wall1', 'wall2', 'kidron'].map(k => feat({ type: 'LineString', coordinates: pairs(db.city[k]) }, { k }))]) },
     glow: { type: 'geojson', data: fc([]), maxzoom: 10, tolerance: .3 }, hov: { type: 'geojson', data: fc([]), maxzoom: 10, tolerance: .3 },
     way: { type: 'geojson', data: fc([]), maxzoom: 14, tolerance: .2 }
-  },
-  layers: [
-    { id: 'sea', type: 'background', paint: { 'background-color': SEA } },
-    ...rows.map(([w, c, z], i) => ({ id: 'row' + i, type: 'line', source: 'land', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c, 'line-width': ew(w), 'line-blur': ew(z) } })),
-    { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': LAND, 'fill-antialias': false } },
-    ...TINTS.map(m => ({ id: 'tint-' + m, type: 'fill', source: m, filter: ['!=', ['get', 'f'], 2], layout: { visibility: m === 'all' ? 'visible' : 'none' }, paint: { 'fill-color': ['get', 'c'], 'fill-opacity': cross(1, m === 'N' || m === 'O' ? 0 : 1), 'fill-antialias': true } })),
-    ...['N', 'O'].map(m => ({ id: 'tint2-' + m, type: 'fill', source: m, minzoom: 7, filter: ['==', ['get', 'f'], 2], layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'c'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0, 7.5, 1] } })),
-    { id: 'rivers', type: 'line', source: 'rivers', filter: ['<=', ['get', 's'], ['step', ['zoom'], 3, 5, 5, 6.5, 9]], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#a3c9d1', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['case', ['<=', ['get', 's'], 3], .8, .3], 7, ['case', ['<=', ['get', 's'], 3], 2, 1], 11, ['case', ['<=', ['get', 's'], 3], 4, 2.4]] } },
-    { id: 'lakes', type: 'fill', source: 'lakes', paint: { 'fill-color': SEA } },
-    { id: 'lakeline', type: 'line', source: 'lakes', paint: { 'line-color': '#86abb3', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, .4, 8, .9, 11, 1.3] } },
-    { id: 'sel-fill', type: 'fill', source: 'sel', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': RED, 'fill-opacity': ['case', ['has', 'many'], .11, ['has', 'small'], .24, .12] } },
-    { id: 'border', type: 'line', source: 'borders', layout: { 'line-join': 'round' }, paint: { 'line-color': '#9db0c4', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 10.2, 1, 11.4, 0], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, .7, 6, 1.2, 10, 1.9], 'line-dasharray': [4, 2.6] } }, // drawn for a map of countries: too rough for a city
-    { id: 'soft', type: 'line', source: 'soft', minzoom: 7, paint: { 'line-color': '#9db0c4', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 10.2, .8, 11.4, 0], 'line-width': 1.1, 'line-dasharray': [1.5, 2.4] } },
-    { id: 'coast', type: 'line', source: 'land', layout: { 'line-join': 'round' }, paint: { 'line-color': '#86a7ae', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, .45, 6, .85, 9, 1.3, 12, 1.8] } },
-    { id: 'jer-city', type: 'fill', source: 'jer', minzoom: 11.9, filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'k'], 'city']], layout: { visibility: 'none' }, paint: { 'fill-color': '#efe0c6', 'fill-opacity': near0(.95) } },
-    { id: 'jer-temple', type: 'fill', source: 'jer', minzoom: 11.9, filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'k'], 'temple']], paint: { 'fill-color': '#dfc79c', 'fill-opacity': near0(.9) } },
-    { id: 'jer-kidron', type: 'line', source: 'jer', minzoom: 11.9, filter: ['==', ['get', 'k'], 'kidron'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#93bfc8', 'line-opacity': near0(1), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 14.5, 4] } },
-    { id: 'jer-old', type: 'line', source: 'jer', minzoom: 11.9, filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'k'], 'old']], layout: { 'line-join': 'round' }, paint: { 'line-color': '#5f83ab', 'line-opacity': near0(.9), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 14.5, 2], 'line-dasharray': [3, 2] } },
-    { id: 'jer-wall', type: 'line', source: 'jer', minzoom: 11.9, filter: ['all', ['==', ['geometry-type'], 'LineString'], ['in', ['get', 'k'], ['literal', ['wall1', 'temple']]]], layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#a07a50', 'line-opacity': near0(1), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 14.5, 3.6] } },
-    { id: 'jer-wall2', type: 'line', source: 'jer', minzoom: 11.9, filter: ['==', ['get', 'k'], 'wall2'], layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#a07a50', 'line-opacity': near0(1), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 14.5, 3.6], 'line-dasharray': [.01, 2] } },
-    { id: 'veil', type: 'background', paint: { 'background-color': PAPER, 'background-opacity': 0, 'background-opacity-transition': { duration: 260 } } },
-    { id: 'glow-fill', type: 'fill', source: 'glow', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['case', ['has', 'soft'], 'rgba(245,138,42,.3)', '#f58a2a'], 'fill-opacity': 0, 'fill-opacity-transition': { duration: 0 } } },
-    { id: 'glow-line', type: 'line', source: 'glow', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['case', ['has', 'soft'], 'rgba(223,79,34,.6)', '#df4f22'], 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 5, ['has', 'soft'], 1.5, 2.4], 'line-opacity': 0, 'line-opacity-transition': { duration: 0 } } },
-    { id: 'hov-fill', type: 'fill', source: 'hov', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['case', ['has', 'soft'], 'rgba(245,138,42,.3)', '#f58a2a'], 'fill-opacity': .45, 'fill-opacity-transition': { duration: 0 } } },
-    { id: 'hov-line', type: 'line', source: 'hov', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['case', ['has', 'soft'], 'rgba(223,79,34,.6)', '#df4f22'], 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 5, ['has', 'soft'], 1.5, 2.4], 'line-opacity': .95, 'line-opacity-transition': { duration: 0 } } },
-    { id: 'sel-line', type: 'line', source: 'sel', filter: ['!', ['has', 'small']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': RED, 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 3.4, ['has', 'many'], 1, 1.5], 'line-opacity': ['case', ['has', 'many'], .6, .85] } },
-    { id: 'way0', type: 'line', source: 'way', filter: ['!=', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': PAPER, 'line-opacity': ['case', ['has', 'f'], .3, .9], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3.6, 7, ['*', 6, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
-    { id: 'way', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'l'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['case', ['has', 'f'], .2, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['*', 1.7, ['get', 'w']], 7, ['*', 3, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
-    { id: 'waysea', type: 'line', source: 'way', filter: ['==', ['get', 't'], 's'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['case', ['has', 'f'], .22, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['*', 1.7, ['get', 'w']], 7, ['*', 2.8, ['get', 'w']]], 'line-dasharray': [2.6, 1.7], 'line-offset': ['get', 'o'] } }
-    ,{ id: 'waydot', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['case', ['has', 'f'], .25, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['*', 2.2, ['get', 'w']], 7, ['*', 3.8, ['get', 'w']]], 'line-dasharray': [.01, 2], 'line-offset': ['get', 'o'] } }
-  ]
+  }
 };
+/** everything that is drawn, from the bottom to the top, in the colours in use */
+const layers = () => [
+  { id: 'sea', type: 'background', paint: { 'background-color': SEA } },
+  ...rows.map(([w, z], i) => ({ id: 'row' + i, type: 'line', source: 'land', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': C.shoal[i], 'line-width': ew(w), 'line-blur': ew(z) } })),
+  { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': LAND, 'fill-antialias': false } },
+  ...TINTS.map(m => ({ id: 'tint-' + m, type: 'fill', source: m, filter: ['!=', ['get', 'f'], 2], layout: { visibility: m === 'all' ? 'visible' : 'none' }, paint: { 'fill-color': ['get', C.c], 'fill-opacity': cross(1, m === 'N' || m === 'O' ? 0 : 1), 'fill-antialias': true } })),
+  ...['N', 'O'].map(m => ({ id: 'tint2-' + m, type: 'fill', source: m, minzoom: 7, filter: ['==', ['get', 'f'], 2], layout: { visibility: 'none' }, paint: { 'fill-color': ['get', C.c], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0, 7.5, 1] } })),
+  { id: 'rivers', type: 'line', source: 'rivers', filter: ['<=', ['get', 's'], ['step', ['zoom'], 3, 5, 5, 6.5, 9]], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': C.river, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['case', ['<=', ['get', 's'], 3], .8, .3], 7, ['case', ['<=', ['get', 's'], 3], 2, 1], 11, ['case', ['<=', ['get', 's'], 3], 4, 2.4]] } },
+  { id: 'lakes', type: 'fill', source: 'lakes', paint: { 'fill-color': SEA } },
+  { id: 'lakeline', type: 'line', source: 'lakes', paint: { 'line-color': C.shore, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, .4, 8, .9, 11, 1.3] } },
+  { id: 'sel-fill', type: 'fill', source: 'sel', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': RED, 'fill-opacity': ['case', ['has', 'many'], .11, ['has', 'small'], .24, .12] } },
+  { id: 'border', type: 'line', source: 'borders', layout: { 'line-join': 'round' }, paint: { 'line-color': C.border, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 10.2, 1, 11.4, 0], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, .7, 6, 1.2, 10, 1.9], 'line-dasharray': [4, 2.6] } }, // drawn for a map of countries: too rough for a city
+  { id: 'soft', type: 'line', source: 'soft', minzoom: 7, paint: { 'line-color': C.border, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 10.2, .8, 11.4, 0], 'line-width': 1.1, 'line-dasharray': [1.5, 2.4] } },
+  { id: 'coast', type: 'line', source: 'land', layout: { 'line-join': 'round' }, paint: { 'line-color': C.coast, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, .45, 6, .85, 9, 1.3, 12, 1.8] } },
+  { id: 'jer-city', type: 'fill', source: 'jer', minzoom: 11.9, filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'k'], 'city']], layout: { visibility: 'none' }, paint: { 'fill-color': C.city, 'fill-opacity': near0(.95) } },
+  { id: 'jer-temple', type: 'fill', source: 'jer', minzoom: 11.9, filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'k'], 'temple']], paint: { 'fill-color': C.temple, 'fill-opacity': near0(.9) } },
+  { id: 'jer-kidron', type: 'line', source: 'jer', minzoom: 11.9, filter: ['==', ['get', 'k'], 'kidron'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': C.brook, 'line-opacity': near0(1), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 14.5, 4] } },
+  { id: 'jer-old', type: 'line', source: 'jer', minzoom: 11.9, filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'k'], 'old']], layout: { 'line-join': 'round' }, paint: { 'line-color': C.old, 'line-opacity': near0(.9), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 14.5, 2], 'line-dasharray': [3, 2] } },
+  { id: 'jer-wall', type: 'line', source: 'jer', minzoom: 11.9, filter: ['all', ['==', ['geometry-type'], 'LineString'], ['in', ['get', 'k'], ['literal', ['wall1', 'temple']]]], layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': C.wall, 'line-opacity': near0(1), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 14.5, 3.6] } },
+  { id: 'jer-wall2', type: 'line', source: 'jer', minzoom: 11.9, filter: ['==', ['get', 'k'], 'wall2'], layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': C.wall, 'line-opacity': near0(1), 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 14.5, 3.6], 'line-dasharray': [.01, 2] } },
+  { id: 'veil', type: 'background', paint: { 'background-color': PAPER, 'background-opacity': 0, 'background-opacity-transition': { duration: 260 } } },
+  { id: 'glow-fill', type: 'fill', source: 'glow', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['case', ['has', 'soft'], 'rgba(245,138,42,.3)', '#f58a2a'], 'fill-opacity': 0, 'fill-opacity-transition': { duration: 0 } } },
+  { id: 'glow-line', type: 'line', source: 'glow', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['case', ['has', 'soft'], 'rgba(223,79,34,.6)', '#df4f22'], 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 5, ['has', 'soft'], 1.5, 2.4], 'line-opacity': 0, 'line-opacity-transition': { duration: 0 } } },
+  { id: 'hov-fill', type: 'fill', source: 'hov', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['case', ['has', 'soft'], 'rgba(245,138,42,.3)', '#f58a2a'], 'fill-opacity': .45, 'fill-opacity-transition': { duration: 0 } } },
+  { id: 'hov-line', type: 'line', source: 'hov', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['case', ['has', 'soft'], 'rgba(223,79,34,.6)', '#df4f22'], 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 5, ['has', 'soft'], 1.5, 2.4], 'line-opacity': .95, 'line-opacity-transition': { duration: 0 } } },
+  { id: 'sel-line', type: 'line', source: 'sel', filter: ['!', ['has', 'small']], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': RED, 'line-width': ['case', ['!=', ['geometry-type'], 'Polygon'], 3.4, ['has', 'many'], 1, 1.5], 'line-opacity': ['case', ['has', 'many'], .6, .85] } },
+  { id: 'way0', type: 'line', source: 'way', filter: ['!=', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': PAPER, 'line-opacity': ['case', ['has', 'f'], .3, .9], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3.6, 7, ['*', 6, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
+  { id: 'way', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'l'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['case', ['has', 'f'], .2, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['*', 1.7, ['get', 'w']], 7, ['*', 3, ['get', 'w']]], 'line-offset': ['get', 'o'] } },
+  { id: 'waysea', type: 'line', source: 'way', filter: ['==', ['get', 't'], 's'], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['case', ['has', 'f'], .22, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['*', 1.7, ['get', 'w']], 7, ['*', 2.8, ['get', 'w']]], 'line-dasharray': [2.6, 1.7], 'line-offset': ['get', 'o'] } }
+  ,{ id: 'waydot', type: 'line', source: 'way', filter: ['==', ['get', 't'], 'u'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['case', ['has', 'f'], .25, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 3, ['*', 2.2, ['get', 'w']], 7, ['*', 3.8, ['get', 'w']]], 'line-dasharray': [.01, 2], 'line-offset': ['get', 'o'] } }
+];
+style.layers = layers();
 const HOME = wide.matches ? [[17.5, 26.6], [48.8, 42.4]] : [[21.6, 25.5], [46.2, 42.5]];
 let VW = innerWidth, VH = innerHeight, cover = 0; // the size of the map, and how much of its lower part lies under the card
 /** how far the map may be moved: to the edge of what is drawn, counted in the part that is not under the card */
@@ -218,7 +230,7 @@ async function mountains() {
     for (let i = 0; i < p.length; i += 4) { const v = p[i] - 128, a = Math.abs(v); if (v < 0) { p[i] = 92; p[i + 1] = 78; p[i + 2] = 62; p[i + 3] = a < 7 ? 0 : a * 1.25; } else { p[i] = 255; p[i + 1] = 255; p[i + 2] = 252; p[i + 3] = a < 7 ? 0 : a * 1.1; } }
     g.putImageData(d, 0, 0); const [w, e, s, n] = box;
     map.addSource('relief', { type: 'canvas', canvas: c, animate: false, coordinates: [[w, n], [e, n], [e, s], [w, s]] });
-    map.addLayer({ id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 3, .3, 5.6, .34, 6.8, .24, 7.8, .12, 9, .05, 10, 0], 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'rivers');
+    map.addLayer({ id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 3, .3, 5.6, .34, 6.8, .24, 7.8, .12, 9, .05, 10, 0], 'raster-brightness-max': C.relief, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'rivers');
   } catch (e) { console.warn('relief', e); }
 }
 
@@ -247,10 +259,10 @@ const itemOf = new Map(); for (const it of items) if (!itemOf.has(it.e)) itemOf.
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 const sprites = new Map();
 /** how each kind of name is written: weight, serif or not, colour, colour behind it, its width, space between the characters, height of the line */
-const HAND = {
-  name: [700, 1, INK, 'rgba(255,253,248,.94)', 3.2, .01, 1.26], area: [500, 1, BROWN, 'rgba(255,253,248,.85)', 3, .15, 1.26], water: [500, 1, WATER, 'rgba(255,253,248,.9)', 3, .03, 1.26], sea: [500, 1, WATER, 'rgba(213,230,233,.9)', 2.4, .2, 1.26],
-  near: [500, 1, '#756c5d', 'rgba(255,253,248,.9)', 3, .01, 1.26], sign: [600, 0, TODAY, 'rgba(255,253,248,.94)', 3, .01, 1.3], asked: [700, 1, '#8c3a22', 'rgba(255,253,248,.92)', 3.2, .12, 1.26], big: [600, 0, '#5f83ab', 'rgba(255,253,248,.8)', 2.8, .1, 1.3], hot: [700, 0, TODAY, 'rgba(255,253,248,.94)', 3.4, .06, 1.3]
-};
+let HAND; const hands = () => { const h = a => `rgba(${C.haze},${a})`; HAND = {
+  name: [700, 1, INK, h(.94), 3.2, .01, 1.26], area: [500, 1, BROWN, h(.85), 3, .15, 1.26], water: [500, 1, WATER, h(.9), 3, .03, 1.26], sea: [500, 1, WATER, C.wet, 2.4, .2, 1.26],
+  near: [500, 1, C.near, h(.9), 3, .01, 1.26], sign: [600, 0, TODAY, h(.94), 3, .01, 1.3], asked: [700, 1, C.asked, h(.92), 3.2, .12, 1.26], big: [600, 0, C.big, h(.8), 2.8, .1, 1.3], hot: [700, 0, TODAY, h(.94), 3.4, .06, 1.3]
+}; }; hands();
 /** lines of text drawn once and kept: [text, kind, size]; al = l | c | r */
 function sprite(key, lines, al) {
   let s = sprites.get(key); if (s) { sprites.delete(key); sprites.set(key, s); return s; }
@@ -342,7 +354,7 @@ function arrange() {
     const room = ([x, y]) => x - hw > vx0 + 4 && x + hw < vx1 - 4 && y - 14 > vy0 + 4 && y + 14 < vy1 - 4 && free(x - hw - 2, y - 14, hw * 2 + 4, 28) && (!still || x + hw < cr.left - 4 || y + 14 < cr.top - 4);
     // on the line itself, or else beside it; where it stood last comes first, so that it does not jump about
     const C = [...[.5, .42, .58, .34, .66, .26, .74].map(f => [f, 0]), ...[1, -1].flatMap(v => [.5, .35, .65].map(f => [f, v]))], put = ([f, v]) => { const [x, y, a] = on(f), d = v * (Math.abs(Math.sin(a)) * hw + 24); return [x - Math.sin(a) * d, y + Math.cos(a) * d]; }, id = w.r.k + w.i, order = tagAt?.id === id ? [tagAt.q, ...C] : C;
-    const q = T > 4 && order.find(q => room(put(q))); if (q) { const [x, y] = put(q); tag = { x: (x - K.x) / K.kx, y: (y - K.y) / K.ky, hw, t: w.say, c: w.r.col }; tagAt = { id, q }; box.push([x - hw - 2, y - 14, x + hw + 2, y + 14]); }
+    const q = T > 4 && order.find(q => room(put(q))); if (q) { const [x, y] = put(q); tag = { x: (x - K.x) / K.kx, y: (y - K.y) / K.ky, hw, t: w.say, c: hueOf(w.r.col) }; tagAt = { id, q }; box.push([x - hw - 2, y - 14, x + hw + 2, y + 14]); }
   }
   // names beside the stops of a journey: before the names of the regions
   named.length = 0; {
@@ -389,11 +401,11 @@ function marks() {
   const key = [...onRoutes].join() + '|' + (cur ? cur.r.k + cur.i : ''); if (markCache?.key === key) return markCache.l;
   const m = new Map(); for (const r of routes) if (onRoutes.has(r.k)) for (const s of r.stops) {
     const k = s.lo.toFixed(3) + s.la.toFixed(3); if (!m.has(k)) m.set(k, { lo: s.lo, la: s.la, p: s.p, n: s.n.replace(/的對面$/, ''), no: [], cols: [], w: 0, r: 9.5, ix: s.no, imp: 0, at: [] });
-    const q = m.get(k); q.at.push([r, s.i]); if (!q.no.includes(s.no)) q.no.push(s.no); q.imp = Math.max(q.imp, IMP[s.p?.id] || 0); if (!q.cols.includes(r.col)) q.cols.push(r.col);
+    const q = m.get(k); q.at.push([r, s.i]); if (!q.no.includes(s.no)) q.no.push(s.no); q.imp = Math.max(q.imp, IMP[s.p?.id] || 0); if (!q.cols.includes(hueOf(r.col))) q.cols.push(hueOf(r.col));
     if (cur && cur.r.stops[cur.i].lo === s.lo && cur.r.stops[cur.i].la === s.la) { q.now = true; q.n = cur.r.stops[cur.i].n.replace(/的對面$/, ''); }
   }
   const from = cur && wayTo(cur.r, cur.i)?.from; if (from) for (const q of m.values()) if (q.lo === from.lo && q.la === from.la) q.end = true;
-  const one = onRoutes.size === 1, l = [...m.values()]; /* one part: its numbers; several: only dots in their colours */ if (!one) for (const q of l) if (q.cols.length > 3) q.cols = ['#1c5563']; meas.font = `700 11.5px ${SANS}`;
+  const one = onRoutes.size === 1, l = [...m.values()]; /* one part: its numbers; several: only dots in their colours */ if (!one) for (const q of l) if (q.cols.length > 3) q.cols = [hueOf('#1c5563')]; meas.font = `700 11.5px ${SANS}`;
   for (const q of l) { q.t = one ? runs(q.no, '·') : ''; q.r = one ? Math.max(9.5, meas.measureText(q.t).width / 2 + 5) : 5; q.w = (q.now ? 1e5 : q.end ? 5e4 : 0) + q.imp * 1e3 + (q.p ? 1000 - (q.p.rank ?? 500) : 0); }
   markCache = { key, l }; return l;
 }
@@ -410,10 +422,10 @@ function draw() {
   if (onWay()) {
     const one = stretch(), al = s => one && !s.now && !s.end ? .36 : 1, l = [...marks()]; for (const s of l) if (s.dx || s.dy) leader(s, al(s));
     for (const s of l.sort((a, b) => (one ? al(a) - al(b) : 0) || !!b.tiny - !!a.tiny)) { const [x, y] = spotOf(s); if (x < -40 || x > VW + 40 || y < -40 || y > VH + 40) continue; badge(s, x, y, al(s)); }
-    if (tag) { const x = tag.x * K.kx + K.x, y = tag.y * K.ky + K.y; cx.globalAlpha = 1; rr(cx, x - tag.hw - 1.6, y - 13.6, tag.hw * 2 + 3.2, 27.2, 13.6); cx.fillStyle = PAPER; cx.fill(); rr(cx, x - tag.hw, y - 12, tag.hw * 2, 24, 12); cx.fillStyle = '#fff'; cx.fill(); cx.strokeStyle = tag.c; cx.lineWidth = 1.5; cx.stroke(); cx.fillStyle = tag.c; cx.font = `700 13px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(tag.t, x, y + .8); cx.textAlign = 'left'; }
+    if (tag) { const x = tag.x * K.kx + K.x, y = tag.y * K.ky + K.y; cx.globalAlpha = 1; rr(cx, x - tag.hw - 1.6, y - 13.6, tag.hw * 2 + 3.2, 27.2, 13.6); cx.fillStyle = PAPER; cx.fill(); rr(cx, x - tag.hw, y - 12, tag.hw * 2, 24, 12); cx.fillStyle = C.tag; cx.fill(); cx.strokeStyle = tag.c; cx.lineWidth = 1.5; cx.stroke(); cx.fillStyle = tag.c; cx.font = `700 13px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(tag.t, x, y + .8); cx.textAlign = 'left'; }
     for (const [s, o] of named) { if (hov?.s === s) continue; const [x, y] = spotOf(s); cx.globalAlpha = al(s) < 1 ? .42 : 1; cx.drawImage(o.a.c, x + o.X - o.a.P, y + o.Y - o.a.P, o.a.c.width / R, o.a.c.height / R); }
   }
-  if (pill) { const x = pill.x * K.kx + K.x + pill.dx, y = pill.y * K.ky + K.y + pill.dy; cx.globalAlpha = 1; rr(cx, x - 2, y - 2, pill.w + 4, pill.h + 4, 12); cx.fillStyle = PAPER; cx.fill(); rr(cx, x, y, pill.w, pill.h, 10); cx.fillStyle = RED; cx.fill(); cx.fillStyle = '#fff'; cx.font = `700 13px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('家鄉', x + pill.w / 2, y + pill.h / 2 + .8); cx.textAlign = 'left'; }
+  if (pill) { const x = pill.x * K.kx + K.x + pill.dx, y = pill.y * K.ky + K.y + pill.dy; cx.globalAlpha = 1; rr(cx, x - 2, y - 2, pill.w + 4, pill.h + 4, 12); cx.fillStyle = PAPER; cx.fill(); rr(cx, x, y, pill.w, pill.h, 10); cx.fillStyle = RED; cx.fill(); cx.fillStyle = C.on; cx.font = `700 13px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('家鄉', x + pill.w / 2, y + pill.h / 2 + .8); cx.textAlign = 'left'; }
   if (sel?.t === 'at') pin(MX(sel.lo) * K.kx + K.x, MY(sel.la) * K.ky + K.y);
   if (hov) { const t = now - hovAt; spotlight(calm.matches || t > 4400 ? 0 : t, hov); if (t < 4400 && !calm.matches) busy = true; }
   cx.globalAlpha = 1; if (busy) map.triggerRepaint();
@@ -435,7 +447,7 @@ function spotlight(ms, h, lit = true) {
   if (x > x0 + 6 && x < W - 6 && y > y0 + 6 && y < y1 - 6) {
     const q = h.land ? 62 : 40; if (lit) { cx.globalAlpha = v; cx.drawImage(shine, x - q, y - q, q * 2, q * 2); cx.globalAlpha = 1; }
     if (!h.land) { cx.beginPath(); cx.arc(x, y, 12.5, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 6; cx.stroke(); cx.strokeStyle = '#e2491f'; cx.lineWidth = 3; cx.stroke(); cx.beginPath(); cx.arc(x, y, 6, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = RED; cx.fill(); }
-    const X = h.land ? Math.max(x0 + 4, Math.min(W - a.w - 4, x - a.w / 2)) : x + 20 + a.w < W - 4 ? x + 20 : x - 20 - a.w, Y = Math.max(y0 + 2, Math.min(y1 - a.h - 2, y - a.h / 2)); rr(cx, X - 6, Y - 3, a.w + 12, a.h + 6, 9); cx.fillStyle = 'rgba(255,253,248,.9)'; cx.fill(); word({ a, X: 0, Y: 0 }, X, Y); return;
+    const X = h.land ? Math.max(x0 + 4, Math.min(W - a.w - 4, x - a.w / 2)) : x + 20 + a.w < W - 4 ? x + 20 : x - 20 - a.w, Y = Math.max(y0 + 2, Math.min(y1 - a.h - 2, y - a.h / 2)); rr(cx, X - 6, Y - 3, a.w + 12, a.h + 6, 9); cx.fillStyle = `rgba(${C.haze},.9)`; cx.fill(); word({ a, X: 0, Y: 0 }, X, Y); return;
   }
   const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, t = Math.atan2(y - cym, x - cxm), w = a.w + 40, H = a.h + 8, hx = (x1 - x0) / 2 - w / 2 - 6, hy = (y1 - y0) / 2 - H / 2 - 10, f = Math.min(hx / Math.max(1e-6, Math.abs(Math.cos(t))), hy / Math.max(1e-6, Math.abs(Math.sin(t)))), X = cxm + Math.cos(t) * f, Y = cym + Math.sin(t) * f;
   cx.globalAlpha = 1; rr(cx, X - w / 2, Y - H / 2, w, H, 12); cx.fillStyle = PAPER; cx.fill(); cx.strokeStyle = '#e2491f'; cx.lineWidth = 2.2; cx.stroke(); const R_ = Math.cos(t) > 0; word({ a, X: 0, Y: 0 }, X - w / 2 + (R_ ? 10 : 30), Y - a.h / 2);
@@ -451,7 +463,7 @@ function one(it, part = 0) {
 const word = (o, x, y) => { if (o.a) cx.drawImage(o.a.c, x + o.X - o.a.P, y + o.Y - o.a.P, o.a.c.width / R, o.a.c.height / R); };
 function mark(e, x, y, lv, big = 0) {
   if (lv === 2) { cx.beginPath(); cx.arc(x, y, 11.5, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 5; cx.stroke(); cx.strokeStyle = RED; cx.lineWidth = 2; cx.stroke(); }
-  if (lv < 1 && (e.k === 'v' || e.k === 'r')) return; const r = lv === 2 ? 5.4 : lv === 1 ? big || 4.6 : 3.2, col = lv > 0 ? RED : e.k === 'w' ? WATER : e.k === 'm' ? '#8d7158' : '#4a4038';
+  if (lv < 1 && (e.k === 'v' || e.k === 'r')) return; const r = lv === 2 ? 5.4 : lv === 1 ? big || 4.6 : 3.2, col = lv > 0 ? RED : e.k === 'w' ? WATER : e.k === 'm' ? C.hill : C.dot;
   cx.beginPath(); if (e.k === 'm') { const s = r * (big ? 1.3 : 1.5); cx.moveTo(x, y - s); cx.lineTo(x + s, y + s * .72); cx.lineTo(x - s, y + s * .72); cx.closePath(); cx.lineJoin = 'round'; } else cx.arc(x, y, r, 0, 7);
   cx.strokeStyle = PAPER; cx.lineWidth = 3.2; cx.stroke(); cx.fillStyle = col; cx.fill();
   if (lv === 1 && unsure(e)) { const h = (r - 1.9) / r; cx.save(); cx.translate(x, y); cx.scale(h, h); cx.translate(-x, -y); cx.beginPath(); if (e.k === 'm') { const s = r * 1.15; cx.moveTo(x, y - s); cx.lineTo(x + s, y + s * .72); cx.lineTo(x - s, y + s * .72); cx.closePath(); } else cx.arc(x, y, r, 0, 7); cx.fillStyle = PAPER; cx.fill(); cx.restore(); }
@@ -468,14 +480,14 @@ function badge(s, x, y, al = 1) {
   rr(cx, x - r - (s.now ? 2.8 : 1.6), y - h - (s.now ? 2.8 : 1.6), (r + (s.now ? 2.8 : 1.6)) * 2, (h + (s.now ? 2.8 : 1.6)) * 2, h + (s.now ? 2.8 : 1.6)); cx.fillStyle = PAPER; cx.fill();
   rr(cx, x - r, y - h, r * 2, h * 2, h); cx.fillStyle = s.cols[0]; cx.fill();
   if (!s.t && s.cols.length > 1) s.cols.forEach((c, i) => { const a = i / s.cols.length * 6.283 - 1.571; cx.beginPath(); cx.moveTo(x, y); cx.arc(x, y, h, a, a + 6.283 / s.cols.length); cx.fillStyle = c; cx.fill(); });
-  if (s.t) { cx.fillStyle = '#fff'; cx.font = `700 11.5px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(s.t, x, y + .6); cx.textAlign = 'left'; }
+  if (s.t) { cx.fillStyle = C.on; cx.font = `700 11.5px ${SANS}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(s.t, x, y + .6); cx.textAlign = 'left'; }
 }
 function arrows() {
   const one = stretch(); for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) {
     cx.globalAlpha = one && one.L !== L ? .25 : 1;
     if (!p.mid) { let s = 0; const d = p.c.slice(1).map((q, i) => { const l = Math.hypot(MX(q[0]) - MX(p.c[i][0]), MY(q[1]) - MY(p.c[i][1])); s += l; return s; }), i = d.findIndex(v => v >= s * .52); p.len = s; p.mid = [p.c[i], p.c[i + 1]]; }
     if (p.len * K.kx < 64) continue; const [a, b] = p.mid, x0 = MX(a[0]) * K.kx + K.x, y0 = MY(a[1]) * K.ky + K.y, x = MX(b[0]) * K.kx + K.x, y = MY(b[1]) * K.ky + K.y; if (x < 0 || x > VW || y < 0 || y > VH) continue;
-    const o = offs(r.k), t = Math.atan2(y - y0, x - x0); cx.save(); cx.translate(x - Math.sin(t) * o, y + Math.cos(t) * o); cx.rotate(t); cx.beginPath(); cx.moveTo(-5, -5); cx.lineTo(5.6, 0); cx.lineTo(-5, 5); cx.closePath(); cx.lineJoin = 'round'; cx.strokeStyle = PAPER; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = r.col; cx.fill(); cx.restore();
+    const o = offs(r.k), t = Math.atan2(y - y0, x - x0); cx.save(); cx.translate(x - Math.sin(t) * o, y + Math.cos(t) * o); cx.rotate(t); cx.beginPath(); cx.moveTo(-5, -5); cx.lineTo(5.6, 0); cx.lineTo(-5, 5); cx.closePath(); cx.lineJoin = 'round'; cx.strokeStyle = PAPER; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = hueOf(r.col); cx.fill(); cx.restore();
   }
 }
 /** Paul went along the same roads again and again: only his lines need to stand side by side */
@@ -668,7 +680,7 @@ const routeOf = k => routes.find(r => r.k === k), groupOf = k => k in TRIP ? k :
 const todayOf = t => t.td || (!t.p ? '' : t.p.city ? '耶路撒冷' : t.p.t === 'c' || nowIn(t.p) === t.p.n || t.p === JER ? '現在也叫這個名字' : nowIn(t.p));
 const stopNow = t => `<small${t.p && !t.td && unsure(t.p) ? ' class="q"' : ''}>${esc(todayOf(t))}</small>`;
 const BOAT = r => r.g === 'SO' ? '，有一段走海路' : '，有一段坐船';
-const stopRow = (r, t) => `<li><button type="button" data-st="${r.k}.${t.i}" style="--c:${r.col}" aria-current="${!!cur && cur.r === r && cur.i === t.i}"><span class="k">${t.no}</span><span><b>${esc(t.n)}</b>${stopNow(t)}<span>${esc(t.tx)} ${t.v.split('；').map(x => `<em>${esc(x)}</em>`).join('；')}</span></span></button></li>`;
+const stopRow = (r, t) => `<li><button type="button" data-st="${r.k}.${t.i}" style="${two(r.col)}" aria-current="${!!cur && cur.r === r && cur.i === t.i}"><span class="k">${t.no}</span><span><b>${esc(t.n)}</b>${stopNow(t)}<span>${esc(t.tx)} ${t.v.split('；').map(x => `<em>${esc(x)}</em>`).join('；')}</span></span></button></li>`;
 const gapRow = (r, t) => { const k = t.i ? r.km[t.i - 1] : null; return k ? `<li class="gap">${k.beg ? `從${esc(k.beg.n)}` : ''}${k.sea ? '坐船' : ''}${k.say}${k.some ? BOAT(r) : ''}</li>` : ''; };
 const stopList = r => `<ol class="stops">${r.stops.map(t => gapRow(r, t) + stopRow(r, t)).join('')}</ol>`;
 const refs = t => t.split('；').map(x => `<span class="nb">${esc(x)}</span>`).join('；');
@@ -717,7 +729,7 @@ function cardStop(r, t) {
   const p = t.p, T = TRIP[r.g], doubt = p && /不確定|不知道/.test(p.today), today = (s, x = '') => `<div class="now">現在<span class="sign">${esc(s)}</span>${esc(x)}</div>`;
   const where = t.td ? today(t.td) : !p ? '' : p.t === 'c' || (p.t === 'a' && p.today === p.n) ? `<div class="now">現在也叫<span class="sign">${esc(p.n)}</span></div>` : p.t === 'a' ? today(p.today) : p.city ? today('耶路撒冷', '城裡') : p.sea ? (p.sg ? `<div class="now">現在叫<span class="sign">${esc(p.sg)}</span></div>` : '<div class="now">現在也叫這個名字</div>') : doubt ? `<div class="now">${esc(p.today)}</div>` : p.same || p.sign ? today(p.same ? p.n : p.today || p.sign, p.co) : p.co || p.today ? today(p.co || p.today, p.co ? p.today.replace(/^就在/, '') : '') : '';
   const note = t.note || (p && p.t === 'p' && !t.own && p.c < 2 && !doubt ? '位置不確定，這裡標的只是其中一種說法。' : ''), also = p ? wasAt(r.g, p).filter(([q, u]) => q !== r || u !== t) : [];
-  return `<div class="ttl"><h2>${esc(t.n)}</h2><span class="ex">${T.who}：${r.n}，第 ${t.no} 站</span></div>${where}${wayLine(r, t.i)}<ul class="ev" style="--mark:${r.col}"><li>${esc(t.tx)} ${t.v.split('；').map(rlink).join(' ')}</li></ul>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="pg">${p ? `<button type="button" class="chip" data-go="${esc(p.key)}">看${esc(p.n)}</button>` : ''}<button type="button" class="chip" data-go="r=${r.k}">看這一段</button></div>${also.length ? `<div class="sec"><h3>${T.who}在這裡，還有</h3>${chipsMore(also, 8, chipStop, '站')}</div>` : ''}<details><summary>這一段全部 ${r.stops.length} 站</summary>${stopList(r)}</details>`;
+  return `<div class="ttl"><h2>${esc(t.n)}</h2><span class="ex">${T.who}：${r.n}，第 ${t.no} 站</span></div>${where}${wayLine(r, t.i)}<ul class="ev" style="${two(r.col, 'mark')}"><li>${esc(t.tx)} ${t.v.split('；').map(rlink).join(' ')}</li></ul>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="pg">${p ? `<button type="button" class="chip" data-go="${esc(p.key)}">看${esc(p.n)}</button>` : ''}<button type="button" class="chip" data-go="r=${r.k}">看這一段</button></div>${also.length ? `<div class="sec"><h3>${T.who}在這裡，還有</h3>${chipsMore(also, 8, chipStop, '站')}</div>` : ''}<details><summary>這一段全部 ${r.stops.length} 站</summary>${stopList(r)}</details>`;
 }
 /** the 42 camps of Numbers 33, under the whole way of Moses */
 const campList = () => `<details><summary>民數記 33 章記的 42 個地方</summary><p class="note" style="margin-top:0">從蘭塞到摩押平原，一站一站都有名字。淺色的，位置不確定，或是根本不知道在哪裡。</p><div class="camps">${camps.map((c, i) => `<button type="button" class="chip${c.p.c < 2 ? ' dim' : ''}" data-go="${esc(c.p.key)}"><small>${i + 1}</small>${esc(c.n)}</button>`).join('')}</div></details>`;
@@ -725,12 +737,12 @@ const campList = () => `<details><summary>民數記 33 章記的 42 個地方</s
 const unfolded = new Set();
 function cardWay(s) {
   const r0 = routeOf(s.k); if (r0 && s.i != null) return cardStop(r0, r0.stops[s.i]);
-  const T = TRIP[s.g], on = ofGroup(s.g).filter(r => s.on.includes(r.k)), b = (k, n, c, p) => `<button type="button" data-rt="${k}" aria-pressed="${!!p}" style="--c:${c}"><i></i>${n}</button>`;
+  const T = TRIP[s.g], on = ofGroup(s.g).filter(r => s.on.includes(r.k)), b = (k, n, c, p) => `<button type="button" data-rt="${k}" aria-pressed="${!!p}" style="${two(c)}"><i></i>${n}</button>`;
   const head = `${twoSides(T.who, 1)}<div class="rts" role="group" aria-label="看其中一段，或全選">${b(s.g, '全選', '#1c5563', s.all)}${ofGroup(s.g).map(r => b(r.k, shortOf(r), r.col, s.on.includes(r.k))).join('')}</div>`;
   if (!on.length) return `${head}<p class="note" style="margin-top:14px">點一段，就看那一段；點「全選」，整條路一起看。</p>`;
   const note = r => `<p class="note">${esc(r.about)}。${lineNote([r])}</p>`;
-  if (on.length === 1) { const r = on[0]; return `${head}<h3 class="part" style="--c:${r.col}"><b>${r.n}</b><small>${refs(r.ref)}</small></h3><p class="side">${SEE}<span class="leg">${sumText(r)}</span></p>${note(r)}${stopList(r)}`; }
-  const row = r => `<details class="pt" data-p="${r.k}" style="--c:${r.col}"${unfolded.has(r.k) ? ' open' : ''}><summary><i></i><span><b>${r.n}</b><small>${refs(r.ref)}</small></span><span class="n">${r.stops.length} 站</span></summary>${sumText(r) ? `<p class="leg">${sumText(r)}</p>` : ''}<p class="note">${esc(r.about)}。${gaps(r) > 2 ? lineNote([r]) : ''}</p>${stopList(r)}</details>`;
+  if (on.length === 1) { const r = on[0]; return `${head}<h3 class="part" style="${two(r.col)}"><b>${r.n}</b><small>${refs(r.ref)}</small></h3><p class="side">${SEE}<span class="leg">${sumText(r)}</span></p>${note(r)}${stopList(r)}`; }
+  const row = r => `<details class="pt" data-p="${r.k}" style="${two(r.col)}"${unfolded.has(r.k) ? ' open' : ''}><summary><i></i><span><b>${r.n}</b><small>${refs(r.ref)}</small></span><span class="n">${r.stops.length} 站</span></summary>${sumText(r) ? `<p class="leg">${sumText(r)}</p>` : ''}<p class="note">${esc(r.about)}。${gaps(r) > 2 ? lineNote([r]) : ''}</p>${stopList(r)}</details>`;
   return `${head}<p class="side" style="margin-top:12px">${SEE}</p>${s.all ? `<p class="note">${T.ref}。${T.d}</p>` : ''}<div class="pts">${on.map(row).join('')}</div>${s.all && s.g === 'MS' ? campList() : ''}<p class="note">${lineNote(on)}</p>`;
 }
 
@@ -861,7 +873,7 @@ const gKeys = new Map(Object.keys(base.g).map(k => [k.toLowerCase().replace(/[�
 /** the stretch that leads to the stop on the card: while it is chosen, all the others are pale */
 let solo = true; const stretch = () => cur && solo && onWay() ? wayTo(cur.r, cur.i) : null;
 function drawWays() {
-  const f = [], w = onRoutes.size > 2 ? .68 : 1, one = stretch(); for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) f.push(feat({ type: 'LineString', coordinates: p.c }, { c: r.col, t: p.t, o: offs(r.k), ...(!one ? { w } : one.L === L ? { w: 1.25 } : { w, f: 1 }) })); if (one) f.sort((a, b) => !!b.properties.f - !!a.properties.f); map.getSource('way')?.setData(fc(f));
+  const f = [], w = onRoutes.size > 2 ? .68 : 1, one = stretch(); for (const r of routes) if (onRoutes.has(r.k)) for (const L of r.legs) for (const p of L) f.push(feat({ type: 'LineString', coordinates: p.c }, { c: hueOf(r.col), t: p.t, o: offs(r.k), ...(!one ? { w } : one.L === L ? { w: 1.25 } : { w, f: 1 }) })); if (one) f.sort((a, b) => !!b.properties.f - !!a.properties.f); map.getSource('way')?.setData(fc(f));
 }
 function bounds(ref, lim = .03) {
   const g = shape(ref); if (!g) return null; const A = g.coordinates.map(p => { let a = 0, x0 = 999, x1 = -999, y0 = 999, y1 = -999; const r = p[0]; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; x0 = Math.min(x0, r[i][0]); x1 = Math.max(x1, r[i][0]); y0 = Math.min(y0, r[i][1]); y1 = Math.max(y1, r[i][1]); } return [Math.abs(a), x0, y0, x1, y1]; }), m = Math.max(...A.map(a => a[0])); return A.filter(a => a[0] >= m * lim).reduce((b, a) => [[Math.min(b[0][0], a[1]), Math.min(b[0][1], a[2])], [Math.max(b[1][0], a[3]), Math.max(b[1][1], a[4])]], [[999, 999], [-999, -999]]);
@@ -1068,7 +1080,7 @@ function page({ k, c }, p) {
 const turned = (p, n) => { let b = p.b, c = p.c + n; if (c < 1) { if (!b) return null; c = books[--b].ch; } else if (c > books[b].ch) { if (b > 64) return null; b++; c = 1; } return { b, c, l: b === p.b ? p.l : [], t: `${books[b].ab} ${c}` }; };
 /** show this passage; top: where the reader had scrolled to */
 async function load(p, top = null) {
-  const at = `${p.b}.${p.c}`, same = rb.dataset.at === at, job = ++rdJob; rd = p; tabOn(); if (rdOn && !wide.matches && history.state?.rd) try { history.replaceState({ ...history.state, rd: markOf(p) }, ''); } catch { } $('#rt').textContent = `${books[p.b].full} ${p.c} ${unit(p.b)}`; refsOn();
+  const at = `${p.b}.${p.c}`, same = rb.dataset.at === at, job = ++rdJob; rd = p; tabOn(); if (rdOn && !wide.matches && history.state?.rd) try { history.replaceState({ ...history.state, rd: markOf(p) }, ''); } catch { } $('#rt').textContent = `${books[p.b].full} ${p.c}\u00a0${unit(p.b)}`; refsOn();
   for (const b of read.querySelectorAll('[data-turn]')) { const n = +b.dataset.turn, q = turned(p, n), t = q && (q.b === p.b ? `第 ${q.c} ${unit(q.b)}` : `${books[q.b].full.length > 5 ? books[q.b].ab : books[q.b].full} ${q.c} ${unit(q.b)}`); b.disabled = !q; b.textContent = !q ? '' : n < 0 ? `‹ ${t}` : `${t} ›`; }
   if (!same) {
     let T = null; const wait = setTimeout(() => { if (job === rdJob) { rb.dataset.at = ''; rb.innerHTML = '<p class="wait">經文載入中</p>'; } }, 120);
@@ -1114,6 +1126,16 @@ function tabOn() { rtab.hidden = wide.matches ? !rdOn && !passageOf(now)[0] && !
 /** the card has changed: with a chapter, a stop or a line of somebody's story the text goes along */
 function follow() { const [t, sure] = passageOf(now); if (rdOn && sure && t && t !== rdFor) { rdFor = t; load(toRef(t)); } else refsOn(); tabOn(); }
 function turn(n) { const q = turned(rd, n); if (!q) return; if (now?.t === 'v' && now.b === rd.b && now.c === rd.c) { rdFor = q.t; go({ t: 'v', b: q.b, c: q.c, v1: 0, v2: 0 }, false); } load(q); }
+/* how large its words are: a step smaller or larger; the verse one is reading stays where it is, and the next time they are just as large */
+{
+  const STEPS = [.84, .92, 1, 1.12, 1.26, 1.42, 1.6, 1.8], KEY = 'bible-map-text-size', less = $('#rless'), more = $('#rmore'); let i = 2; try { const v = +localStorage.getItem(KEY); if (v) i = STEPS.reduce((a, s, n) => Math.abs(s - v) < Math.abs(STEPS[a] - v) ? n : a, 2); } catch { }
+  const box = e => e.getBoundingClientRect(), put = () => { read.style.setProperty('--fz', STEPS[i]); less.disabled = !i; more.disabled = i === STEPS.length - 1; }; put();
+  const step_ = d => {
+    const n = Math.max(0, Math.min(STEPS.length - 1, i + d)); if (n === i) return; const t = box(rb).top, p = rb.scrollTop > 0 ? [...rb.querySelectorAll('[data-v]')].find(p => box(p).bottom > t + 6) : null, f = p ? (t - box(p).top) / box(p).height : 0;
+    i = n; put(); if (p) rb.scrollTop += box(p).top - t + f * box(p).height; try { localStorage.setItem(KEY, STEPS[i]); } catch { } if (rdOn && !wide.matches) { sizeText(rdStep); measure(); arrange(); } // three lines of it stay in sight
+  };
+  less.addEventListener('click', () => step_(-1)); more.addEventListener('click', () => step_(1));
+}
 rtab.addEventListener('click', () => { const [t, sure] = passageOf(now); if (!rd || (sure && t && t !== rdFor)) openText(toRef(t)); else openText(rd, rb.dataset.at === `${rd.b}.${rd.c}` ? rb.scrollTop : null); });
 $('#rshut').addEventListener('click', closeText);
 for (const b of read.querySelectorAll('[data-turn]')) b.addEventListener('click', () => turn(+b.dataset.turn));
@@ -1274,8 +1296,15 @@ $('#zin').addEventListener('click', () => map.zoomIn({ duration: 250 })); $('#zo
 /* the support button: put away at the edge, it stays there the next time too */
 { const sup = $('#sup'), put = (on, by) => { sup.classList.toggle('min', on); if (!by) return; try { localStorage.setItem('sup', on ? 'min' : ''); } catch { } $(on ? '#supmax' : '#supmin').focus({ preventScroll: true }); arrange(); };
   let was = ''; try { was = localStorage.getItem('sup'); } catch { } put(was === 'min'); $('#supmin').addEventListener('click', () => put(true, 1)); $('#supmax').addEventListener('click', () => put(false, 1)); }
+/* day and night: a moon by day, a sun by night. The choice is kept; index.html looks at it before anything is drawn */
+function repaint() {
+  if (!map.getLayer('sea')) return map.once('load', repaint); hands(); sprites.clear(); markCache = null; for (const l of layers()) for (const k in l.paint) if (/color$/.test(k)) map.setPaintProperty(l.id, k, l.paint[k]);
+  if (map.getLayer('relief')) map.setPaintProperty('relief', 'raster-brightness-max', C.relief); drawWays(); arrange();
+}
+{ const b = $('#nite'), say = () => { b.setAttribute('aria-label', b.title = night ? '換成日間模式' : '換成夜間模式'); $('meta[name=theme-color]').content = SEA; };
+  b.addEventListener('click', () => { dress(!night); document.documentElement.classList.toggle('night', night); try { night ? localStorage.setItem('bible-map-night', 1) : localStorage.removeItem('bible-map-night'); } catch { } say(); repaint(); }); say(); }
 const about = $('#about');
-$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">人</i></span><span>打人名：<b>耶洗別</b>、<b>亞伯拉罕</b>，或從上面的<b>人物</b>選一位。卡片上有家鄉、住過的地方、大事和過世的地方；點一行，地圖就指到那裡。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">卷</i></span><span>上面的<b>新約</b>、<b>舊約</b>：選一卷書，整卷提到的地方會閃三秒，地圖留在你原來看的地方；想靠近看，按<b>集中看</b>。再點一章，就只看那一章。</span></li><li><span class="mk"><i class="v">讀</i></span><span>讀經文：按<b>讀經文</b>，或點卡片上的章節，經文就出來，那幾節用淡黃色標出來。經文裡的地名、人名都可以點，點一下就有介紹。<span class="wd">拉經文的左緣，可以調寬、調窄；按住經文最上面那一列，可以拉出來放到任何地方，拉回最右邊就靠回去。看完按<b>收起</b>，要再看，按右邊的<b>經文</b>。</span><span class="nr">拉上緣的橫線，可以調高、調低。往右推，或按<b>收起</b>，就縮成右邊的小圖示，點一下再回來。</span></span></li><li class="ms"><span class="mk"><i class="v">滑</i></span><span>滑鼠移到卡片或經文裡的地名，地圖上那個地方就亮起來；移開就不亮。</span></li><li><span class="mk"><i class="v">路</i></span><span>路線圖有 ${WAYS.length} 個人：上面的<b>耶穌</b>、<b>保羅</b>，還有<b>人物</b>裡的亞伯拉罕、摩西、大衛、彼得等等，用法都一樣。點哪一段，就只看那一段；按<b>全選</b>，整條路一起看，再按一次就全部取消。按<b>人物卡</b>，可以換到他的介紹，再按<b>路線圖</b>就換回來。想靠近看，按<b>集中看</b>。點一站，或點那條線，就寫出那一段幾公里，其他段會變淡；再點一次就恢復。也可以打一件事，例如<b>過紅海</b>、<b>水變酒</b>、<b>獅子坑</b>。</span></li><li><span class="mk"><i class="v">拉</i></span><span>下面的說明擋到地圖：往下拉就變短，往上拉就變長。拉到最短也不會關掉，按 ✕ 才會關。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span>黑色的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed #9db0c4"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖和整本經文會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、每個人走的路線，還有耶路撒冷那時候的城牆，都只是大概。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。經文用的是 1919 年的和合本，有些地名寫得不一樣，例如大馬色就是大馬士革，點了一樣找得到。有 ${places.length} 個地點，只有少數地名沒有收進來。</p><h3>資料來源</h3><p class="src">經文：和合本（1919），文字取自 Open Bibles（公有領域），和其他電子版逐節對照過，用字改成現在的寫法。經文裡的人名是哪一位：用 STEPBible.org 的 TIPNR（CC BY 4.0）和 Theographic（CC BY-SA 4.0）逐節核對過。地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。耶路撒冷的舊城牆和汲淪溪：© OpenStreetMap 貢獻者（ODbL）。地圖程式：MapLibre GL JS。</p>`;
+$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">人</i></span><span>打人名：<b>耶洗別</b>、<b>亞伯拉罕</b>，或從上面的<b>人物</b>選一位。卡片上有家鄉、住過的地方、大事和過世的地方；點一行，地圖就指到那裡。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">卷</i></span><span>上面的<b>新約</b>、<b>舊約</b>：選一卷書，整卷提到的地方會閃三秒，地圖留在你原來看的地方；想靠近看，按<b>集中看</b>。再點一章，就只看那一章。</span></li><li><span class="mk"><i class="v">讀</i></span><span>讀經文：按<b>讀經文</b>，或點卡片上的章節，經文就出來，那幾節用底色標出來。經文裡的地名、人名都可以點，點一下就有介紹。<span class="wd">拉經文的左緣，可以調寬、調窄；按住經文最上面那一列，可以拉出來放到任何地方，拉回最右邊就靠回去。看完按<b>收起</b>，要再看，按右邊的<b>經文</b>。</span><span class="nr">拉上緣的橫線，可以調高、調低。往右推，或按<b>收起</b>，就縮成右邊的小圖示，點一下再回來。</span></span></li><li><span class="mk"><i class="v">字</i></span><span>經文的字太小或太大：按經文上面的 <b>A−</b>、<b>A+</b>。下次打開還是一樣大。</span></li><li><span class="mk"><i class="v">夜</i></span><span>晚上看：按最上面的<b>月亮</b>，整張地圖和經文都變暗，不刺眼；再按<b>太陽</b>就變回來。</span></li><li class="ms"><span class="mk"><i class="v">滑</i></span><span>滑鼠移到卡片或經文裡的地名，地圖上那個地方就亮起來；移開就不亮。</span></li><li><span class="mk"><i class="v">路</i></span><span>路線圖有 ${WAYS.length} 個人：上面的<b>耶穌</b>、<b>保羅</b>，還有<b>人物</b>裡的亞伯拉罕、摩西、大衛、彼得等等，用法都一樣。點哪一段，就只看那一段；按<b>全選</b>，整條路一起看，再按一次就全部取消。按<b>人物卡</b>，可以換到他的介紹，再按<b>路線圖</b>就換回來。想靠近看，按<b>集中看</b>。點一站，或點那條線，就寫出那一段幾公里，其他段會變淡；再點一次就恢復。也可以打一件事，例如<b>過紅海</b>、<b>水變酒</b>、<b>獅子坑</b>。</span></li><li><span class="mk"><i class="v">拉</i></span><span>下面的說明擋到地圖：往下拉就變短，往上拉就變長。拉到最短也不會關掉，按 ✕ 才會關。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span><span class="dy">黑色</span><span class="nt">白色</span>的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed var(--border)"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖和整本經文會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、每個人走的路線，還有耶路撒冷那時候的城牆，都只是大概。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。經文用的是 1919 年的和合本，有些地名寫得不一樣，例如大馬色就是大馬士革，點了一樣找得到。有 ${places.length} 個地點，只有少數地名沒有收進來。</p><h3>資料來源</h3><p class="src">經文：和合本（1919），文字取自 Open Bibles（公有領域），和其他電子版逐節對照過，用字改成現在的寫法。經文裡的人名是哪一位：用 STEPBible.org 的 TIPNR（CC BY 4.0）和 Theographic（CC BY-SA 4.0）逐節核對過。地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。耶路撒冷的舊城牆和汲淪溪：© OpenStreetMap 貢獻者（ODbL）。地圖程式：MapLibre GL JS。</p>`;
 $('#help').addEventListener('click', () => { hideSug(); about.showModal(); }); $('#abx').addEventListener('click', () => about.close()); about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
 /* ------------------------------------------------------------------ start */
