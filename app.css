@@ -116,7 +116,7 @@ a{color:var(--today)}
 .ev li{padding-left:13px;box-shadow:inset 3px 0 0 var(--mark,#dfd6c6);font-size:16px;line-height:1.6}
 .nb{white-space:nowrap}
 .ref,.vs button{position:relative;white-space:nowrap;color:var(--today);font-size:13.5px;border-radius:5px}
-.ref::after,.vs button::after{content:"";position:absolute;inset:-8px -5px}
+@media (hover:none){.ref::after,.vs button::after{content:"";position:absolute;inset:-8px -5px}.pl .ref::after{inset:-2px -3px}} /* easier to hit with a finger; but in a line that can be tapped itself it takes no more than its own room */
 .ref:hover,.vs button:hover{text-decoration:underline;text-underline-offset:3px}
 .ref[aria-current=true],.vs button[aria-current=true]{background:#fbf3df;box-shadow:0 0 0 3px #fbf3df;text-decoration:none}
 .note{margin-top:10px;font-size:14px;line-height:1.65;color:var(--sub)}
