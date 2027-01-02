@@ -1,5 +1,5 @@
 /* keeps the whole map on the phone; only ever touches its own store (this address is shared with other small sites) */
-const V = '7f925dd7', NAME = 'bible-map-' + V;
+const V = '526776f7', T = 'bac6432d', NAME = 'bible-map-' + V, TEXT = 'bible-map-text-' + T; // the text has a store of its own: it stays when only the map has changed
 const FILES = ['./', `app.css?v=${V}`, `app.js?v=${V}`, 'vendor/maplibre-gl.mjs', 'vendor/maplibre-gl-worker.mjs', `data/base.json?v=${V}`, `data/db.json?v=${V}`, `data/py.json?v=${V}`, `data/relief.webp?v=${V}`, `data/relief.json?v=${V}`, 'fonts/serif-b.woff2', 'fonts/serif-m.woff2', 'icons/favicon.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(NAME);
@@ -7,9 +7,15 @@ self.addEventListener('install', e => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('bible-map-') && k !== NAME) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith('bible-map-') && k !== NAME && k !== TEXT) await caches.delete(k);
   await self.clients.claim();
 })()));
+/** all 66 books, one after the other; what is there already is not fetched again */
+let busy = null; const keep = async () => {
+  const c = await caches.open(TEXT); for (let i = 0; i < 66; i++) { const f = `data/t/${i}.json?v=${T}`; if (await c.match(f)) continue; const r = await fetch(f); if (!r.ok) return; await c.put(f, r); }
+  for (const w of await self.clients.matchAll()) w.postMessage('kept');
+};
+self.addEventListener('message', e => { if (e.data === 'keep the text') e.waitUntil(busy ||= keep().catch(() => { }).finally(() => busy = null)); });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || !u.href.startsWith(self.registration.scope)) return;
   if (r.mode === 'navigate') {
@@ -20,5 +26,5 @@ self.addEventListener('fetch', e => {
       return (await c.match('./')) || Response.error();
     })()); return;
   }
-  e.respondWith((async () => { const c = await caches.open(NAME), h = await c.match(r); if (h) return h; const n = await fetch(r); if (n.ok) c.put(r, n.clone()); return n; })());
+  e.respondWith((async () => { const c = await caches.open(u.pathname.includes('/data/t/') ? TEXT : NAME), h = await c.match(r); if (h) return h; const n = await fetch(r); if (n.ok) c.put(r, n.clone()); return n; })());
 });

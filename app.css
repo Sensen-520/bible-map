@@ -10,7 +10,7 @@
   color-scheme:light
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--sea)}
+html,body{margin:0;height:100%;overflow:hidden;overflow:clip;overscroll-behavior:none;background:var(--sea)}
 body{position:fixed;inset:0;color:var(--ink);font:16px/1.6 var(--sans);-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
@@ -115,8 +115,10 @@ a{color:var(--today)}
 .ev{margin-top:12px;display:grid;gap:7px}
 .ev li{padding-left:13px;box-shadow:inset 3px 0 0 var(--mark,#dfd6c6);font-size:16px;line-height:1.6}
 .nb{white-space:nowrap}
-.ref{white-space:nowrap;font-size:13.5px;text-decoration:none}
-.ref:hover,.vs a:hover,.sub a:hover{text-decoration:underline;text-underline-offset:3px}
+.ref,.vs button{position:relative;white-space:nowrap;color:var(--today);font-size:13.5px;border-radius:5px}
+.ref::after,.vs button::after{content:"";position:absolute;inset:-8px -5px}
+.ref:hover,.vs button:hover{text-decoration:underline;text-underline-offset:3px}
+.ref[aria-current=true],.vs button[aria-current=true]{background:#fbf3df;box-shadow:0 0 0 3px #fbf3df;text-decoration:none}
 .note{margin-top:10px;font-size:14px;line-height:1.65;color:var(--sub)}
 .sec{margin-top:18px}
 .sec>h3{font-size:13.5px;font-weight:600;color:var(--sub);margin-bottom:8px}
@@ -129,7 +131,7 @@ details summary::after{content:"";margin-left:auto;width:7px;height:7px;border-r
 details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .vs{display:grid;gap:6px;padding-bottom:8px;font-size:14.5px;line-height:1.85}
 .vs b{margin-right:8px;font-weight:600}
-.vs a{display:inline-block;margin-right:10px;text-decoration:none}
+.vs button{display:inline-block;margin-right:10px;font-size:14.5px}
 
 /* a chapter, verse by verse */
 .ch{margin-top:10px}
@@ -138,7 +140,6 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .ch .n{flex:none;width:24px;font:700 15px/36px var(--serif);text-align:right;color:var(--red)}
 .pg{display:flex;gap:8px;margin-top:14px}
 .pg .chip{flex:1;justify-content:center}
-.sub a{margin-left:4px;text-decoration:none}
 /* a book: its name and its chapters stay in sight */
 .bkh{position:sticky;top:0;z-index:1;background:var(--bg);margin:0 -20px;padding:0 20px;box-shadow:0 1px 0 var(--line)}
 .bkh .ttl{position:static;min-height:40px;padding-bottom:5px}
@@ -159,6 +160,7 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .side+.note{margin-top:5px}
 .see{position:relative;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px 0 8px;border:1px solid var(--line);border-radius:15px;background:#fff;color:var(--teal);font-weight:600;font-size:14px;margin:5px 0 3px}
 .see.hot{background:var(--teal);border-color:var(--teal);color:#fff}
+.see[aria-current=true]{background:#fbf3df;border-color:#eadfc0}
 .see::after{content:"";position:absolute;inset:-7px 0}
 .see svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .see svg circle{fill:currentColor;stroke:none}
@@ -228,6 +230,40 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 #foot .chip:disabled{opacity:.38;cursor:default}
 #foot output{min-width:66px;text-align:center;font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
 
+/* the text of the Bible: on a computer a third column that slides in from the right; on a phone it covers the map, but never the search box */
+#read{container-type:inline-size;position:absolute;z-index:25;left:0;right:0;top:calc(var(--hh,108px) + 8px);bottom:0;display:flex;flex-direction:column;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 0 0 .5px rgba(28,60,70,.12),0 -4px 24px rgba(28,60,70,.13);overflow:hidden;transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.25,.75,.3,1),visibility 0s .28s;touch-action:pan-y}
+.reading #read{transform:none;visibility:visible;transition-delay:0s}
+#read.drag{transition:none}
+#read:focus-visible{outline:none}
+.rh{flex:none;display:flex;align-items:center;gap:8px;min-height:54px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.rn{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px} /* when there is no room, the name of the translation goes under the title */
+.rh h2{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 20px/1.4 var(--serif)}
+.rh small{font-size:13px;line-height:1.3;color:var(--sub)}
+.rh button{flex:none;display:flex;align-items:center;gap:3px;height:36px;border-radius:18px;background:var(--soft);font-weight:600;font-size:14.5px;color:#4b463d}
+.rh .ic{width:15px;height:15px;stroke-width:2.4}
+#rmap{padding:0 14px 0 9px}
+#rshut{display:none;padding:0 10px 0 14px}
+#rb{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 18px 24px 12px;font-size:18px;line-height:1.9;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#d5cfc2 transparent}
+#rb p{display:flex;gap:10px;padding:3px 8px 3px 4px}
+#rb p>i{flex:none;width:22px;text-align:right;font:700 13.5px/34px var(--serif);color:var(--red)}
+#rb p>i small{display:block;font-size:11.5px;line-height:12px;margin-top:-7px}
+#rb p>span{min-width:0}
+#rb p small{font-size:.8em;color:var(--sub)}
+#rb p>i small{color:inherit}
+#rb .on{background:#fbf3df}
+#rb :not(.on)+.on,#rb .on:first-child{border-top-left-radius:10px;border-top-right-radius:10px}
+#rb .on:not(:has(+.on)){border-bottom-left-radius:10px;border-bottom-right-radius:10px}
+#rb .tt{display:block;padding:2px 8px 6px 36px;font-size:.84em;line-height:1.6;color:var(--sub)}
+#rb .end{display:block;padding:18px 8px 0 36px;font-size:14px;line-height:1.6;color:var(--sub)}
+#rb .wait{display:block;padding:14px 8px;font-size:15.5px;line-height:1.7;color:var(--sub);animation:late .01s .25s backwards}
+@keyframes late{from{opacity:0}}
+.nm{color:#a3402a;cursor:pointer;white-space:nowrap;text-decoration:underline;text-decoration-color:rgba(163,64,42,.38);text-decoration-thickness:1px;text-underline-offset:5px;border-radius:5px}
+.nm[aria-current=true]{background:var(--red);box-shadow:0 2px 0 var(--red),0 -2px 0 var(--red),1px 0 0 var(--red),-1px 0 0 var(--red);color:#fff;text-decoration:none} /* takes no more room than before: the lines stay as they are */
+.rf{flex:none;display:flex;gap:8px;padding:9px 14px calc(9px + var(--sb));border-top:1px solid var(--line)}
+.rf .chip{flex:1;justify-content:center;min-height:42px;min-width:0;font-weight:600;white-space:nowrap}
+.rf .chip:disabled{visibility:hidden}
+#rtab{display:none}
+
 /* zoom */
 #ctl{position:absolute;z-index:10;right:12px;bottom:calc(var(--sv,0px) + var(--sb) + 14px);display:grid;border-radius:12px;background:var(--bg);box-shadow:var(--lift);overflow:hidden;transition:bottom .2s ease-out;color:#4b463d}
 #ctl button{width:42px;height:42px;display:grid;place-items:center}
@@ -268,11 +304,25 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
   .row:hover,.stops button:hover,#ctl button:hover{background:var(--soft)}
   .chip:hover:not(:disabled),.chs button[aria-pressed=false]:hover,.rts button[aria-pressed=false]:hover{background:var(--soft-2)}
   #foot .chip[data-step="1"]:hover:not(:disabled){background:#164652}
-  #toast{left:408px}
+  #toast{left:408px;transition:right .28s}
+  :root{--rw:clamp(300px,27vw,420px)}
+  #read{left:auto;right:16px;top:16px;bottom:16px;width:var(--rw);border-radius:14px;box-shadow:var(--lift);transform:translateX(calc(100% + 24px))}
+  #rmap{display:none}#rshut{display:flex}
+  .rh{padding:10px 12px 9px 20px}.rh h2{font-size:21px}
+  #rb{padding:8px 14px 20px 10px;font-size:17px}
+  #rb p>i{line-height:32px}
+  .rf{padding-bottom:9px}
+  @container (max-width:345px){.rh{padding-left:16px}.rh h2{font-size:18px}}
+  .reading #ctl,.reading #toast{right:calc(var(--rw) + 32px)}
+  #ctl{transition:right .28s cubic-bezier(.25,.75,.3,1)}
+  /* put away, only this is left of it */
+  #rtab{display:block;position:absolute;z-index:22;right:0;top:50%;width:38px;margin-top:-38px;padding:14px 9px;background:var(--bg);border-radius:12px 0 0 12px;box-shadow:var(--lift);color:var(--teal);font-weight:700;font-size:16px;line-height:1.4;text-align:center;transition:transform .2s .12s}
+  #rtab:hover{background:var(--soft)}
+  .reading #rtab{transform:translateX(44px);transition-delay:0s}
 }
 /* with a mouse a long row is hard to push sideways */
 @media (min-width:860px),(hover:hover) and (pointer:fine){.chs{flex-wrap:wrap;max-height:186px;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#d5cfc2 transparent}}
-@media (max-width:859px) and (max-height:520px){.bar{height:42px}.tabs{height:34px}}
+@media (max-width:859px) and (max-height:520px){.bar{height:42px}.tabs{height:34px}.rh{min-height:44px;padding:4px 14px}.rh button{height:32px}.rf{padding:5px 14px calc(5px + var(--sb))}.rf .chip{min-height:34px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* people */
 /* who passed here: the name, and what happened */
@@ -302,3 +352,6 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .pl[aria-current=true] .kd:not(.k0){background:#fff}
 @media (hover:hover){.pl:hover:not([aria-current=true]){background:var(--soft);box-shadow:-8px 0 0 var(--soft),8px 0 0 var(--soft);border-radius:9px}.pl:hover .kd:not(.k0){background:#fff}.pl .to:hover{background:var(--soft-2);color:var(--ink)}}
 @media not all and (hover:hover) and (pointer:fine){#abc .ms{display:none}}
+@media (min-width:860px){#abc .nr{display:none}}
+@media (max-width:859px){#abc .wd{display:none}}
+

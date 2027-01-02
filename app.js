@@ -1,12 +1,14 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '7f925dd7';
+const V = '526776f7';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
 const SERIF = '"BM Serif","Noto Serif TC","Source Han Serif TC","Songti TC",PMingLiU,serif';
 const SANS = '-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif';
 const wide = matchMedia('(min-width:860px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
+/** the text of the Bible: the passage that is open {b, c, l, t}, and whether it is in sight; side() = how much of the map lies under it on a computer */
+const read = $('#read'); let rd = null, rdOn = false; const side = () => rdOn && wide.matches ? read.offsetWidth + 16 : 0;
 ML.setWorkerUrl(new URL('./vendor/maplibre-gl-worker.mjs', import.meta.url).href);
 
 const fail = t => { const l = $('#load'); if (l) l.innerHTML = `<p class="fail">${t}</p>`; };
@@ -316,16 +318,16 @@ function arrange() {
   C.sort((a, b) => b[0].w - a[0].w); const box = []; let dots = 0;
   const free = (x, y, w, h, own, dot) => { for (const b of box) if ((!own || b[4] !== own) && !(dot && b[5]) && x < b[2] && x + w > b[0] && y < b[3] && y + h > b[1]) return false; return true; };
   // the part of the map that is not covered; once the map is still, names turn to the side where they are not cut off
-  const still = !map.isMoving(), vx0 = wide.matches ? 402 : 0, vy0 = wide.matches ? 0 : topEnd(), vy1 = wide.matches || sheet.hidden ? VH : VH - sheet.offsetHeight;
-  const cr = still && $('#ctl').getBoundingClientRect(), out = (X, Y, w, h) => X + w <= vx0 || X >= VW || Y + h <= vy0 || Y >= vy1,
-    inside = (X, Y, w, h, x = -1e4, y = 0) => !still || (!(X < cr.right + 4 && X + w > cr.left - 4 && Y < cr.bottom + 4 && Y + h > cr.top - 4) && ((out(X, Y, w, h) && (x < vx0 - 4 || x > VW + 4 || y < vy0 - 4 || y > vy1 + 4)) || (X >= vx0 + 3 && X + w <= VW - 3 && Y >= vy0 + 2 && Y + h <= vy1 - 2)));
+  const still = !map.isMoving(), vx0 = wide.matches ? 402 : 0, vx1 = VW - side(), vy0 = wide.matches ? 0 : topEnd(), vy1 = wide.matches || sheet.hidden ? VH : VH - sheet.offsetHeight;
+  const cr = still && $('#ctl').getBoundingClientRect(), out = (X, Y, w, h) => X + w <= vx0 || X >= vx1 || Y + h <= vy0 || Y >= vy1,
+    inside = (X, Y, w, h, x = -1e4, y = 0) => !still || (!(X < cr.right + 4 && X + w > cr.left - 4 && Y < cr.bottom + 4 && Y + h > cr.top - 4) && ((out(X, Y, w, h) && (x < vx0 - 4 || x > vx1 + 4 || y < vy0 - 4 || y > vy1 + 4)) || (X >= vx0 + 3 && X + w <= vx1 - 3 && Y >= vy0 + 2 && Y + h <= vy1 - 2)));
   // well-known towns keep their dot free, so that the name of a neighbour does not hide them
   for (const [it, x, y] of C) if (it.k === 'dot') { if (focus?.has(it.e)) { if (!whole_ || (focus.size < 16 && free(x - 2, y - 2, 4, 4, it.e))) box.push([x - 7, y - 7, x + 7, y + 7, it.e]); /* in a book with many places the names come first */ } else if (it.e.rank < 70) box.push([x - 4, y - 4, x + 4, y + 4, it.e, 1]); }
   // journeys: the numbers are always there, so names make room for them
   const stops = []; if (onWay()) { const q = [], at = marks().map(s => [MX(s.lo) * K.kx, MY(s.la) * K.ky]), speck = at.length > 3 && Math.hypot(...[0, 1].map(i => Math.max(...at.map(a => a[i])) - Math.min(...at.map(a => a[i])))) < 150; for (const s of [...marks()].sort((a, b) => !!b.now - !!a.now || !!b.end - !!a.end || (b.imp || 0) - (a.imp || 0) || a.ix - b.ix)) { s.dx = s.dy = 0; const [x, y] = spotOf(s); s.tiny = !s.now && q.some(o => s.t ? Math.abs(o[0] - x) < o[2] + s.r + 1 && Math.abs(o[1] - y) < 19 : Math.hypot(o[0] - x, o[1] - y) < 9.5);
     // no room for the number: push it aside, with a thin line to its place; not when all of it is only a speck in this picture
-    if (s.tiny && s.t && !speck && x > vx0 && x < VW && y > vy0 && y < vy1) {
-      const o = q.reduce((a, b) => Math.hypot(b[0] - x, b[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? b : a), w = Math.atan2(y - o[1] + .01, x - o[0]), ok = ([a, b]) => { const X = x + a, Y = y + b; return X - s.r > vx0 + 2 && X + s.r < VW - 2 && Y - 10 > vy0 + 2 && Y + 10 < vy1 - 2 && !q.some(o => Math.abs(o[0] - X) < o[2] + s.r + 3 && Math.abs(o[1] - Y) < 22); };
+    if (s.tiny && s.t && !speck && x > vx0 && x < vx1 && y > vy0 && y < vy1) {
+      const o = q.reduce((a, b) => Math.hypot(b[0] - x, b[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? b : a), w = Math.atan2(y - o[1] + .01, x - o[0]), ok = ([a, b]) => { const X = x + a, Y = y + b; return X - s.r > vx0 + 2 && X + s.r < vx1 - 2 && Y - 10 > vy0 + 2 && Y + 10 < vy1 - 2 && !q.some(o => Math.abs(o[0] - X) < o[2] + s.r + 3 && Math.abs(o[1] - Y) < 22); };
       const t = [s.push, ...[24, 34, 46].flatMap(d => [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, 3.1].map(a => [Math.cos(w + a) * (d + s.r - 9.5), Math.sin(w + a) * d]))].find(a => a && ok(a)); if (t) { s.push = t; [s.dx, s.dy] = t; s.tiny = false; }
     }
     if (!s.tiny) { const X = x + s.dx, Y = y + s.dy; q.push([X, Y, s.r]); box.push(s.t ? [X - s.r - 1, Y - 10.5, X + s.r + 1, Y + 10.5, s] : [X - s.r - 1, Y - s.r - 1, X + s.r + 1, Y + s.r + 1, s]); stops.push(s); } } }
@@ -333,7 +335,7 @@ function arrange() {
   tag = null; const w = onWay() && cur && lengths ? wayTo(cur.r, cur.i) : null; if (w) {
     const c = w.L.flatMap(p => p.c).map(([lo, la]) => [MX(lo) * K.kx + K.x, MY(la) * K.ky + K.y]), at = [0]; for (let i = 1; i < c.length; i++) at.push(at[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1])); const T = at[at.length - 1]; meas.font = `700 13px ${SANS}`; const hw = meas.measureText(w.say).width / 2 + 10;
     const on = f => { const d = T * f, i = Math.max(1, at.findIndex(a => a >= d)), q = (d - at[i - 1]) / (at[i] - at[i - 1] || 1), [x0, y0] = c[i - 1], [x1, y1] = c[i]; return [x0 + (x1 - x0) * q, y0 + (y1 - y0) * q, Math.atan2(y1 - y0, x1 - x0)]; };
-    const room = ([x, y]) => x - hw > vx0 + 4 && x + hw < VW - 4 && y - 14 > vy0 + 4 && y + 14 < vy1 - 4 && free(x - hw - 2, y - 14, hw * 2 + 4, 28) && (!still || x + hw < cr.left - 4 || y + 14 < cr.top - 4);
+    const room = ([x, y]) => x - hw > vx0 + 4 && x + hw < vx1 - 4 && y - 14 > vy0 + 4 && y + 14 < vy1 - 4 && free(x - hw - 2, y - 14, hw * 2 + 4, 28) && (!still || x + hw < cr.left - 4 || y + 14 < cr.top - 4);
     // on the line itself, or else beside it; where it stood last comes first, so that it does not jump about
     const C = [...[.5, .42, .58, .34, .66, .26, .74].map(f => [f, 0]), ...[1, -1].flatMap(v => [.5, .35, .65].map(f => [f, v]))], put = ([f, v]) => { const [x, y, a] = on(f), d = v * (Math.abs(Math.sin(a)) * hw + 24); return [x - Math.sin(a) * d, y + Math.cos(a) * d]; }, id = w.r.k + w.i, order = tagAt?.id === id ? [tagAt.q, ...C] : C;
     const q = T > 4 && order.find(q => room(put(q))); if (q) { const [x, y] = put(q); tag = { x: (x - K.x) / K.kx, y: (y - K.y) / K.ky, hw, t: w.say, c: w.r.col }; tagAt = { id, q }; box.push([x - hw - 2, y - 14, x + hw + 2, y + 14]); }
@@ -424,12 +426,12 @@ function pulse(top, t) {
 }
 /** the place the mouse points at in the card: light, a ring and its name; outside the picture, an arrow at the edge */
 function spotlight(ms, h, lit = true) {
-  const x = MX(h.lo) * K.kx + K.x, y = MY(h.la) * K.ky + K.y, x0 = wide.matches ? 402 : 0, x1 = VW - 68, y0 = wide.matches ? 0 : topEnd(), y1 = VH - cover, v = .78 + .22 * Math.cos(ms / 1100 * 6.283), S = big();
+  const x = MX(h.lo) * K.kx + K.x, y = MY(h.la) * K.ky + K.y, x0 = wide.matches ? 402 : 0, W = VW - side(), x1 = W - 68, y0 = wide.matches ? 0 : topEnd(), y1 = VH - cover, v = .78 + .22 * Math.cos(ms / 1100 * 6.283), S = big();
   const a = sprite(`hov|${h.n}|${h.sg}|${h.land ? 1 : 0}|${S}`, [[h.n, h.land ? 'asked' : 'name', 20 * S], ...(h.sg ? [[h.sg, 'sign', 12.5 * S]] : [])], 'l');
-  if (x > x0 + 6 && x < VW - 6 && y > y0 + 6 && y < y1 - 6) {
+  if (x > x0 + 6 && x < W - 6 && y > y0 + 6 && y < y1 - 6) {
     const q = h.land ? 62 : 40; if (lit) { cx.globalAlpha = v; cx.drawImage(shine, x - q, y - q, q * 2, q * 2); cx.globalAlpha = 1; }
     if (!h.land) { cx.beginPath(); cx.arc(x, y, 12.5, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 6; cx.stroke(); cx.strokeStyle = '#e2491f'; cx.lineWidth = 3; cx.stroke(); cx.beginPath(); cx.arc(x, y, 6, 0, 7); cx.strokeStyle = PAPER; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = RED; cx.fill(); }
-    const X = h.land ? Math.max(x0 + 4, Math.min(VW - a.w - 4, x - a.w / 2)) : x + 20 + a.w < VW - 4 ? x + 20 : x - 20 - a.w, Y = Math.max(y0 + 2, Math.min(y1 - a.h - 2, y - a.h / 2)); rr(cx, X - 6, Y - 3, a.w + 12, a.h + 6, 9); cx.fillStyle = 'rgba(255,253,248,.9)'; cx.fill(); word({ a, X: 0, Y: 0 }, X, Y); return;
+    const X = h.land ? Math.max(x0 + 4, Math.min(W - a.w - 4, x - a.w / 2)) : x + 20 + a.w < W - 4 ? x + 20 : x - 20 - a.w, Y = Math.max(y0 + 2, Math.min(y1 - a.h - 2, y - a.h / 2)); rr(cx, X - 6, Y - 3, a.w + 12, a.h + 6, 9); cx.fillStyle = 'rgba(255,253,248,.9)'; cx.fill(); word({ a, X: 0, Y: 0 }, X, Y); return;
   }
   const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, t = Math.atan2(y - cym, x - cxm), w = a.w + 40, H = a.h + 8, hx = (x1 - x0) / 2 - w / 2 - 6, hy = (y1 - y0) / 2 - H / 2 - 10, f = Math.min(hx / Math.max(1e-6, Math.abs(Math.cos(t))), hy / Math.max(1e-6, Math.abs(Math.sin(t)))), X = cxm + Math.cos(t) * f, Y = cym + Math.sin(t) * f;
   cx.globalAlpha = 1; rr(cx, X - w / 2, Y - H / 2, w, H, 12); cx.fillStyle = PAPER; cx.fill(); cx.strokeStyle = '#e2491f'; cx.lineWidth = 2.2; cx.stroke(); const R_ = Math.cos(t) > 0; word({ a, X: 0, Y: 0 }, X - w / 2 + (R_ ? 10 : 30), Y - a.h / 2);
@@ -573,8 +575,14 @@ function scan(txt) {
 }
 
 /* ------------------------------------------------------------------ cards */
-const bref = (b, c, v1, v2) => `https://www.bible.com/bible/139/${books[b].usfm}.${c}${v1 ? '.' + v1 + (v2 && v2 > v1 ? '-' + v2 : '') : ''}.RCUV`;
-const rlink = t => { const m = /^(\S+)\s+(\d+)(?::(\d+))?(?:[–-](\d+)(?!\d*:))?/.exec(t); if (!m) return esc(t); const b = books.find(b => b.ab === m[1]); return b ? `<a class="ref" target="_blank" rel="noopener" href="${bref(b.i, +m[2], +m[3] || 0, +m[4] || 0)}">${esc(t)}</a>` : esc(t); };
+/** "徒 16:8–10", "撒上 17:2、19、40–50", "創 12:4–13:1", "徒 13–14" -> the book, the chapter to open, and which verses are meant: [[from, to], ...], each as chapter * 1000 + verse */
+function toRef(t) {
+  const m = /^([^\d\s]+)\s*(\d+)(?::(.+))?/.exec(t || ''), b = m && books.find(x => x.ab === m[1]); if (!b || +m[2] > b.ch || +m[2] < 1) return null; const c = +m[2], l = [];
+  if (m[3]) for (const x of m[3].split('、')) { const q = /^(\d+)(?:[–-](?:(\d+):)?(\d+))?$/.exec(x); if (q) l.push([c * 1000 + +q[1], (+q[2] || c) * 1000 + +(q[3] || q[1])]); }
+  return { b: b.i, c, l, t };
+}
+/** a reference in a card: a tap opens the text */
+const rlink = t => toRef(t) ? `<button type="button" class="ref" data-rd="${esc(t)}">${esc(t)}</button>` : esc(t);
 /** several references; the name of the book is only written once */
 const rlinks = t => { let b = ''; return t.split('；').map((x, i) => { const m = /^([^\d\s]+)\s/.exec(x); if (m) { b = m[1]; return (i ? ' ' : '') + rlink(x); } return '；' + rlink(`${b} ${x}`).replace(`>${esc(b)} `, '>'); }).join(''); };
 const evs = l => l.length ? `<ul class="ev">${l.map(([t, r]) => `<li>${esc(t)} ${r.split('；').map(rlink).join(' ')}</li>`).join('')}</ul>` : '';
@@ -584,7 +592,7 @@ const kmt = d => d < 10 ? `${Math.max(1, Math.round(d))} 公里` : d < 100 ? `${
 const TE = { 1: '新約', 2: '舊約', 3: '舊約、新約' }, inTE = e => TE[((e.vs || []).some(v => v >= 39e6) ? 1 : 0) + ((e.vs || []).some(v => v < 39e6) ? 2 : 0) || e.te];
 function verseList(vs, title) {
   if (!vs.length) return ''; const g = new Map(); for (const v of vs) { const b = Math.floor(v / 1e6); if (!g.has(b)) g.set(b, []); g.get(b).push(v); }
-  let h = ''; for (const [b, l] of g) { const B = books[b]; if (l.length > 24) { const c = new Map(); for (const v of l) { const k = Math.floor(v / 1000) % 1000; c.set(k, (c.get(k) || 0) + 1); } h += `<div><b>${B.full}</b>${[...c].map(([k, n]) => `<a target="_blank" rel="noopener" href="${bref(b, k)}">${k}${b === 18 ? '篇' : '章'}</a>`).join('')}</div>`; } else h += `<div><b>${B.full}</b>${l.map(v => `<a target="_blank" rel="noopener" href="${bref(b, Math.floor(v / 1000) % 1000, v % 1000)}">${Math.floor(v / 1000) % 1000}:${v % 1000}</a>`).join('')}</div>`; }
+  let h = ''; for (const [b, l] of g) { const B = books[b]; if (l.length > 24) { const c = new Map(); for (const v of l) { const k = Math.floor(v / 1000) % 1000; c.set(k, (c.get(k) || 0) + 1); } h += `<div><b>${B.full}</b>${[...c].map(([k, n]) => `<button type="button" data-rd="${B.ab} ${k}">${k}${unit(b)}</button>`).join('')}</div>`; } else h += `<div><b>${B.full}</b>${l.map(v => (r => `<button type="button" data-rd="${B.ab} ${r}">${r}</button>`)(`${Math.floor(v / 1000) % 1000}:${v % 1000}`)).join('')}</div>`; }
   return `<details${vs.length < 7 ? ' open' : ''}><summary>${title}（${vs.length} 節）</summary><div class="vs">${h}</div></details>`;
 }
 const close = (e, n = 5, max = 160) => places.filter(p => p !== e && p.lo != null && !p.city && p.k !== 'x' && p.k !== 'r').map(p => [dist(e.lo, e.la, p.lo, p.la), p]).filter(([d]) => d > .9 && d < max).sort((a, b) => a[0] + a[1].rank * .012 - b[0] - b[1].rank * .012).slice(0, n);
@@ -684,7 +692,7 @@ const nameOf = e => e.t === 'c' && e.a ? e.a.n : e.n; // the name in the Bible
 function cardVerses(s) {
   const B = books[s.b], l = chap(s.b, s.c).filter(([v]) => !s.v1 || (v >= s.v1 && v <= s.v2)), g = new Map(); for (const [v, e] of l) { if (!g.has(v)) g.set(v, []); if (!g.get(v).includes(e)) g.get(v).push(e); }
   const n = new Set(l.map(x => x[1])).size, u = unit(s.b), p = nextChap(s.b, s.c, -1), q = nextChap(s.b, s.c, 1), t = (r, w) => r ? `<button type="button" class="chip" data-vs="${books[r[0]].ab}${r[1]}">${w} ${books[r[0]].ab} ${r[1]}</button>` : '';
-  return `${headBook(s.b, `${B.full} ${s.c}${s.v1 ? `:${s.v1}${s.v2 > s.v1 ? '–' + s.v2 : ''}` : ' ' + u}`, '', s.c)}<p class="sub">${n ? `提到 ${n} 個地方，地圖上都亮起來了` : '這裡沒有提到地圖上的地名'}　<a target="_blank" rel="noopener" href="${bref(s.b, s.c, s.v1, s.v2)}">讀這段經文</a></p>${n ? `<ul class="ch">${[...g].map(([v, x]) => `<li><span class="n">${v}</span><div class="chips">${x.map(e => chip(e, signOf(e))).join('')}</div></li>`).join('')}</ul>` : ''}${s.v1 ? `<div class="pg"><button type="button" class="chip" data-ch="${s.c}">看整${u}</button></div>` : ''}<div class="pg">${t(p, '‹')}${t(q, '›').replace(/^(<button[^>]*>)› (.*)<\/button>$/, '$1$2 ›</button>')}</div>`;
+  return `${headBook(s.b, `${B.full} ${s.c}${s.v1 ? `:${s.v1}${s.v2 > s.v1 ? '–' + s.v2 : ''}` : ' ' + u}`, '', s.c)}<p class="sub">${n ? `提到 ${n} 個地方，地圖上都亮起來了` : '這裡沒有提到地圖上的地名'}</p>${n ? '' : `<p class="sub side">${readBtn(s)}</p>`}${n ? `<ul class="ch">${[...g].map(([v, x]) => `<li><span class="n">${v}</span><div class="chips">${x.map(e => chip(e, signOf(e))).join('')}</div></li>`).join('')}</ul>` : ''}${s.v1 ? `<div class="pg"><button type="button" class="chip" data-ch="${s.c}">看整${u}</button></div>` : ''}<div class="pg">${t(p, '‹')}${t(q, '›').replace(/^(<button[^>]*>)› (.*)<\/button>$/, '$1$2 ›</button>')}</div>`;
 }
 /** 1, 2, 3, 5 -> 1–3、5 */
 const runs = (l, sep = '、') => { const o = []; for (const c of l) { const r = o[o.length - 1]; if (r && r[1] === c - 1) r[1] = c; else o.push([c, c]); } return o.map(([a, b]) => a === b ? a : b === a + 1 ? a + sep + b : `${a}–${b}`).join(sep); };
@@ -692,7 +700,7 @@ const runs = (l, sep = '、') => { const o = []; for (const c of l) { const r = 
 const ASIDE = { 59: '5:13 的「巴比倫」，多半認為是指羅馬，所以沒有標。', 65: '「巴比倫大城」多半認為是比喻，所以沒有標。' };
 function cardBook(b) {
   const B = books[b], l = inBook(b), u = unit(b), row = x => `<li><button type="button" data-go="${esc(x.e.key)}"><span class="mk"><i class="${dotcls(x.e)}"></i></span><span><b>${esc(nameOf(x.e))}</b><small${unsure(x.e) || x.e.c === 0 ? ' class="q"' : ''}>${esc(nowIn(x.e))}</small><span>第 ${runs(x.ch)}\u00a0${u}</span></span></button></li>`, N = 12;
-  return `${headBook(b, B.full, `${B.ch} ${u}`, 0)}<p class="sub">${l.length ? `整卷提到 ${l.length} 個地方　${l.length > 4 ? key_('d', '越大，提到越多次') : ''}` : '這卷書沒有提到地圖上的地名'}</p>${l.length ? `<ul class="stops bk">${l.slice(0, N).map(row).join('')}</ul>${l.length > N ? `<div class="pg"><button type="button" class="more" data-more>還有 ${l.length - N} 個</button></div><ul class="stops bk" hidden>${l.slice(N).map(row).join('')}</ul>` : ''}` : ''}${ASIDE[b] ? `<p class="note">${ASIDE[b]}</p>` : ''}${peopleIn(b)}`;
+  return `${headBook(b, B.full, `${B.ch} ${u}`, 0)}<p class="sub">${l.length ? `整卷提到 ${l.length} 個地方　${l.length > 4 ? key_('d', '越大，提到越多次') : ''}` : '這卷書沒有提到地圖上的地名'}</p>${l.length ? '' : `<p class="sub side">${readBtn({ t: 'b', b })}</p>`}${l.length ? `<ul class="stops bk">${l.slice(0, N).map(row).join('')}</ul>${l.length > N ? `<div class="pg"><button type="button" class="more" data-more>還有 ${l.length - N} 個</button></div><ul class="stops bk" hidden>${l.slice(N).map(row).join('')}</ul>` : ''}` : ''}${ASIDE[b] ? `<p class="note">${ASIDE[b]}</p>` : ''}${peopleIn(b)}`;
 }
 /** the books to choose from */
 const cardList = k => `<div class="ttl"><h2>${HALF[k]}</h2><span class="ex">${k === 'O' ? 39 : 27} 卷</span></div><p class="sub">選一卷書，看它提到哪些地方</p>${KINDS[k].map(([n, x, y]) => `<div class="sec"><h3>${n}</h3><div class="chips">${books.slice(x, y + 1).map(B => `<button type="button" class="chip" data-go="b=${B.ab}" ${inBook(B.i).length ? '' : 'disabled'}>${B.full}</button>`).join('')}</div></div>`).join('')}<p class="note">${k === 'N' ? '灰色的沒有提到地名。地圖的顏色是羅馬的省；放大以色列，看得到加利利、撒瑪利亞、猶太。' : '地圖的顏色是舊約時候的國；放大以色列，看得到各支派的地。'}</p>`;
@@ -797,10 +805,15 @@ function ask(txt) {
 }
 function go(s, push = true) {
   if (!s.move && q.value) { q.value = ''; $('#clr').hidden = true; } // the box only keeps what led to this card
-  const k = '#' + encodeURI(keyOf(s)); if (push && now) { const c = map.getCenter(); try { history.replaceState({ ...history.state, top: body.scrollTop, ...(seen_ ? { cam: [c.lng, c.lat, map.getZoom()] } : {}) }, ''); } catch { } } if (push) { if (now) depth++; level++; } try { history[push ? 'pushState' : 'replaceState']({ d: depth, l: level }, '', k === '#' ? location.pathname : k); } catch { }
+  const k = '#' + encodeURI(keyOf(s)); if (push && now) { const c = map.getCenter(); try { history.replaceState({ ...history.state, top: body.scrollTop, ...(rdOn ? { rt: rb.scrollTop } : {}), ...(seen_ ? { cam: [c.lng, c.lat, map.getZoom()] } : {}) }, ''); } catch { } } if (push) { if (now) depth++; level++; } try { history[push ? 'pushState' : 'replaceState']({ d: depth, l: level, ...(!push && history.state?.rd ? { rd: history.state.rd } : {}) }, '', k === '#' ? location.pathname : k); } catch { }
+  if (push && !wide.matches) closeText(false); // on a phone the text lies over the map; the back key brings it back
   show(s);
 }
-addEventListener('popstate', e => { if (mute) { mute = false; return; } depth = e.state?.d || 0; level = e.state?.l || 0; show(parse(location.hash), true); if (e.state?.top) body.scrollTop = e.state.top; const c = e.state?.cam; if (c && seen_) { goal = { center: { lng: c[0], lat: c[1] }, zoom: c[2] }; map.easeTo({ center: [c[0], c[1]], zoom: c[2], duration: calm.matches ? 0 : 700 }); if (!seen_.way) sideNote(seen_.l); } });
+addEventListener('popstate', e => {
+  if (mute) { mute = false; return; } const R = !wide.matches && e.state?.rd; depth = e.state?.d || 0; level = e.state?.l || 0;
+  if (rdOn && !wide.matches && !R && keyOf(now) === keyOf(parse(location.hash))) return closeText(false); // only the text was lying over this card
+  if (!wide.matches && !R) closeText(false); show(parse(location.hash), true); if (R) openText({ b: R[0], c: R[1], l: R[2], t: R[3] }, e.state); if (e.state?.top) body.scrollTop = e.state.top; const c = e.state?.cam; if (c && seen_) { goal = { center: { lng: c[0], lat: c[1] }, zoom: c[2] }; map.easeTo({ center: [c[0], c[1]], zoom: c[2], duration: calm.matches ? 0 : 700 }); if (!seen_.way) sideNote(seen_.l); }
+});
 /** the tab that belongs to what is on the card: people and their ways have one of their own */
 const lightTab = () => { const g = now?.t === 'r' ? now.g : now?.t === 'm' ? ownG(now.p) || 'M' : '', m = g ? (g === 'J' || g === 'P' ? g : 'M') : now?.t === 'M' ? 'M' : mode; for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', b.dataset.m === m); };
 function setMode(m, g) {
@@ -845,8 +858,8 @@ function bounds(ref, lim = .03) {
   const g = shape(ref); if (!g) return null; const A = g.coordinates.map(p => { let a = 0, x0 = 999, x1 = -999, y0 = 999, y1 = -999; const r = p[0]; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; x0 = Math.min(x0, r[i][0]); x1 = Math.max(x1, r[i][0]); y0 = Math.min(y0, r[i][1]); y1 = Math.max(y1, r[i][1]); } return [Math.abs(a), x0, y0, x1, y1]; }), m = Math.max(...A.map(a => a[0])); return A.filter(a => a[0] >= m * lim).reduce((b, a) => [[Math.min(b[0][0], a[1]), Math.min(b[0][1], a[2])], [Math.max(b[1][0], a[3]), Math.max(b[1][1], a[4])]], [[999, 999], [-999, -999]]);
 }
 /** stay as close as now when the place is already in the picture */
-const nearer = (e, z) => { const p = map.project([e.lo, e.la]), c = map.getZoom(); return p.x > 0 && p.x < VW && p.y > 0 && p.y < VH && c > z ? Math.min(c, 11.6) : z; };
-const inset = () => { const t = topEnd(); return wide.matches ? { top: 24, bottom: 24, left: 402 + 22, right: 76 } : { top: t + 14, bottom: (sheet.hidden ? 0 : sheet.offsetHeight) + 14, left: 16, right: 16 }; };
+const nearer = (e, z) => { const p = map.project([e.lo, e.la]), c = map.getZoom(); return p.x > 0 && p.x < VW - side() && p.y > 0 && p.y < VH && c > z ? Math.min(c, 11.6) : z; };
+const inset = () => { const t = topEnd(); return wide.matches ? { top: 24, bottom: 24, left: 402 + 22, right: 76 + side() } : { top: t + 14, bottom: (sheet.hidden ? 0 : sheet.offsetHeight) + 14, left: 16, right: 16 }; };
 /** the last place the map went to by itself, so that it can be shown again when the card gets shorter; not after the map was moved by hand */
 let again = null, moved = false, goal = null;
 function fit(b, maxZoom = 9, more = 22) { atHome = false; again = () => fit(b, maxZoom, more); moved = false; const p = inset(), h = VH - p.top - p.bottom, w = VW - p.left - p.right, m = Math.min(more, h / 6, w / 6), o = { padding: { top: p.top + m, bottom: p.bottom + m, left: p.left + m, right: p.right + m }, maxZoom }; goal = map.cameraForBounds(b, o) || null; map.fitBounds(b, { ...o, duration: calm.matches ? 0 : 1100 }); }
@@ -866,9 +879,11 @@ const unsure = e => e.t === 'p' && e.c === 1 && !e.sea && e.lo != null;
 /** one line under the title: open dots, and places too far away for this picture */
 const key_ = (c, t) => `<span class="key">${c ? `<i class="${c}"></i>` : ''}${t}</span>`;
 const SEE = '<button type="button" class="see" data-see title="把地圖移過去"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.4"/></svg>集中看</button>';
+/** opens the text that belongs to this card */
+const readBtn = s => `<button type="button" class="see" data-rd="${esc(passageOf(s)[0])}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C9.8 5 6.9 4.6 3.5 5v13.3c3.4-.4 6.3 0 8.5 1.6 2.2-1.6 5.1-2 8.5-1.6V5c-3.4-.4-6.3 0-8.5 1.6zM12 6.6v13.3"/></svg>讀經文</button>`;
 const sideNote = l => {
   const f = outside(l), p = body.querySelector('.sub'), t = [l.some(e => unsure(e) && !f.includes(e)) ? key_('o', '位置不確定') : '', f.length ? key_('', `${f.length < 3 ? f.map(e => esc(e.n)).join('、') : `有 ${f.length} 個`}在畫面外`) : ''].join(''); body.querySelector('.side')?.remove();
-  const w = now?.t === 'm' && !ownG(now.p) && routeOf(now.p.way) ? now.p.way : ''; /* she is only found on the way of somebody else */ p?.insertAdjacentHTML('afterend', `<p class="sub side">${SEE}${w ? `<button type="button" class="see" data-go="r=${w}">${WAYIC}路線圖</button>` : ''}${t}</p>`);
+  const w = now?.t === 'm' && !ownG(now.p) && routeOf(now.p.way) ? now.p.way : ''; /* she is only found on the way of somebody else */ p?.insertAdjacentHTML('afterend', `<p class="sub side">${SEE}${now?.t === 'v' || now?.t === 'b' ? readBtn(now) : ''}${w ? `<button type="button" class="see" data-go="r=${w}">${WAYIC}路線圖</button>` : ''}${t}</p>`);
 };
 /** what was asked for lights up where it is. The picture stays as the reader has it; only when nothing of it would be in sight, or when it was typed in the search box, the map goes there */
 let seen_ = null, atHome = true, home_ = null; // home_: where the person on the card came from
@@ -931,7 +946,7 @@ function seek(e) {
 function show(s, back) {
   const was = now; now = s; hideSug(); focus = null; sel = null; cur = null; whole_ = false; seen_ = null; home_ = null; point(null); still = true; if (flashing) dark(); toast('');
   if (!s || s.t !== 'r') { if (onWay()) { setMode(baseMode); onRoutes.clear(); drawWays(); } }
-  if (!s) { snap = 'half'; tall = 0; sheet.hidden = true; mark2(null); dark(); if (map.getLayer('veil')) map.setPaintProperty('veil', 'background-opacity', 0); document.title = '聖經地圖'; measure(); if (atHome && !wide.matches) goHome(); else tidy(); lightTab(); arrange(); return; }
+  if (!s) { snap = 'half'; tall = 0; sheet.hidden = true; mark2(null); dark(); if (map.getLayer('veil')) map.setPaintProperty('veil', 'background-opacity', 0); document.title = '聖經地圖'; measure(); if (atHome && !wide.matches) goHome(); else tidy(); lightTab(); arrange(); follow(); return; }
   if (s.t === 'M') { setMode(baseMode); open(cardPeople(), s); mark2(null); document.title = '人物，聖經地圖'; if (atHome && !wide.matches) goHome(); }
   else if (s.t === 'e') {
     const e = s.e.c?.t === 'c' ? s.e.c : s.e; sel = e.t === 'c' && e.a ? e.a : e; open({ p: cardPlace, a: cardArea, c: cardLand, t: cardTown, w: cardWater }[e.t](e), s); mark2(e); document.title = e.n + '，聖經地圖';
@@ -963,8 +978,8 @@ function show(s, back) {
     else if (s.here || (!s.move && plain(r, s.i))) again = null; // tapped on the map itself, or in sight already
     else seeWay(r, s.i);
   }
-  if (s.t === 'e' && s.move) flash(900); if (map.getLayer('veil')) map.setPaintProperty('veil', 'background-opacity', focus && now.t !== 'r' ? .36 : 0);
-  lightTab(); arrange();
+  if (s.t === 'e' && (s.move || s.lit)) flash(900); if (map.getLayer('veil')) map.setPaintProperty('veil', 'background-opacity', focus && now.t !== 'r' ? .36 : 0);
+  lightTab(); arrange(); follow();
 }
 /* the card on a phone: pull it down and it gets shorter, pull it up and it gets longer, and it stays where it is let go. Only the cross closes it. */
 let tall = 0; // a height chosen by hand, in px; 0 = one of the three steps: low (only the title), half, full
@@ -1001,8 +1016,86 @@ function snapTo(k, px = 0) { snap = k; tall = px; const low = k === 'low' && !wi
 /** after the card got smaller: nothing beyond the edge of the drawn map may stay in sight */
 function tidy() { const c = map.getCenter(), z = map.getZoom(), w = within(c, z); if (Math.abs(w.zoom - z) > .01 || Math.abs(w.center.lat - c.lat) > .05) map.easeTo({ ...w, duration: calm.matches ? 0 : 300 }); }
 function measure() { const t = topEnd(), r = document.documentElement.style; r.setProperty('--hh', t + 'px'); r.setProperty('--sv', (wide.matches || sheet.hidden ? 0 : Math.min(sheet.offsetHeight, innerHeight * .5)) + 'px'); cover = wide.matches || sheet.hidden ? 0 : sheet.offsetHeight; const vv = window.visualViewport; r.setProperty('--sugh', Math.max(170, (vv ? vv.height : innerHeight) - t - 20) + 'px'); }
-function leave() { const n = level; depth = 0; now = null; try { if (bare && n > 0) { level = 0; mute = true; history.go(-n); } else history.replaceState({ d: 0, l: n }, '', location.pathname); } catch { mute = false; } show(null); }
+function leave() { if (!wide.matches) closeText(false); const n = level; depth = 0; now = null; try { if (bare && n > 0) { level = 0; mute = true; history.go(-n); } else history.replaceState({ d: 0, l: n }, '', location.pathname); } catch { mute = false; } show(null); }
 let tt = 0; function toast(m, ms = 2600) { const t = $('#toast'); clearTimeout(tt); if (!m) { t.hidden = true; return; } t.textContent = m; t.hidden = false; tt = setTimeout(() => t.hidden = true, ms); }
+
+/* ------------------------------------------------------------------ the text of the Bible, beside the map */
+const rb = $('#rb'), rtab = $('#rtab'), TEXT = 'bac6432d'; // the text has a version of its own: it hardly ever changes, and need not be fetched again with every small change of the map
+let rdJob = 0, rdFor = '', rdAt = null; // rdFor: the passage the card asked for last; rdAt: the card that was open when the text was put away
+const texts = new Map(), textOf = b => { if (!texts.has(b)) { const p = fetch(`data/t/${b}.json?v=${TEXT}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); texts.set(b, p); p.catch(() => texts.delete(b)); } return texts.get(b); };
+const one1 = t => (t || '').split('；').find(toRef) || '';
+/** what to read with this card, and whether an open text goes along when the card changes: with a chapter, a stop of a way, a line of somebody's story */
+function passageOf(s) {
+  if (!s) return ['', false]; const r = s.t === 'r' ? routeOf(s.k) : null, e = s.t === 'e' ? (s.e.c?.t === 'c' ? s.e.c : s.e) : null;
+  if (s.t === 'v') return [`${books[s.b].ab} ${s.c}${s.v1 ? `:${s.v1}${s.v2 > s.v1 ? '–' + s.v2 : ''}` : ''}`, true]; if (s.t === 'b') return [`${books[s.b].ab} 1`, false];
+  if (s.t === 'r') return r && s.i != null ? [one1(r.stops[s.i].v), true] : [one1(r ? r.ref : TRIP[s.g].ref) || one1(ofGroup(s.g)[0].stops[0].v), false];
+  if (s.t === 'm') return s.i != null ? [one1(s.p.rows[s.i].ref), true] : [one1(s.p.ref), false];
+  if (e) { const v = (e.vs?.length ? e.vs : e.a?.vs || [])[0]; return [one1((e.ev?.[0] || e.a?.ev?.[0])?.[1]) || (v ? `${books[Math.floor(v / 1e6)].ab} ${Math.floor(v / 1000) % 1000}:${v % 1000}` : ''), false]; } return ['', false];
+}
+/** one chapter: the place names in it are what the map knows */
+function page({ k, c }, p) {
+  const key = k.map(x => { const e = E.get(x); return e ? (e.c?.t === 'c' ? e.c : e).key : ''; }), L = [], B = books[p.b];
+  const mark = t => esc(t).replace(/〔[^〕]*〕/g, '<small>$&</small>').replace(/\{(\d+)\|([^}]*)\}/g, (_, i, n) => key[i] ? `<a class="nm" role="button" tabindex="0" data-go="${key[i]}">${n}</a>` : n);
+  c[p.c - 1].forEach((t, i) => t ? L.push([i + 1, i + 1, t]) : L[L.length - 1][1] = i + 1); let top = ''; // '' = printed together with the verse before
+  if (p.b === 18) { const m = /^（([^）]+)）(?=.)/.exec(L[0][2]); if (m) { top = `<p class="tt">${mark(m[1])}</p>`; L[0][2] = L[0][2].slice(m[0].length); } }
+  return `${top}${L.map(([a, b, t]) => `<p data-v="${a}" data-to="${b}"><i>${a}${b > a ? `<small>–${b}</small>` : ''}</i><span>${mark(t)}</span></p>`).join('')}<p class="end">想對照新的譯文：<a target="_blank" rel="noopener" href="https://www.bible.com/bible/139/${B.usfm}.${p.c}.RCUV">和合本修訂版（bible.com）</a></p>`;
+}
+const turned = (p, n) => { let b = p.b, c = p.c + n; if (c < 1) { if (!b) return null; c = books[--b].ch; } else if (c > books[b].ch) { if (b > 64) return null; b++; c = 1; } return { b, c, l: b === p.b ? p.l : [], t: `${books[b].ab} ${c}` }; };
+/** show this passage; top: where the reader had scrolled to */
+async function load(p, top = null) {
+  const at = `${p.b}.${p.c}`, same = rb.dataset.at === at, job = ++rdJob; rd = p; $('#rt').textContent = `${books[p.b].full} ${p.c} ${unit(p.b)}`; refsOn();
+  for (const b of read.querySelectorAll('[data-turn]')) { const n = +b.dataset.turn, q = turned(p, n), t = q && (q.b === p.b ? `第 ${q.c} ${unit(q.b)}` : `${books[q.b].full.length > 5 ? books[q.b].ab : books[q.b].full} ${q.c} ${unit(q.b)}`); b.disabled = !q; b.textContent = !q ? '' : n < 0 ? `‹ ${t}` : `${t} ›`; }
+  if (!same) {
+    let T = null; const wait = setTimeout(() => { if (job === rdJob) { rb.dataset.at = ''; rb.innerHTML = '<p class="wait">經文載入中</p>'; } }, 120);
+    try { T = await textOf(p.b); } catch { } clearTimeout(wait); if (job !== rdJob) return;
+    if (!T) { rb.dataset.at = ''; rb.innerHTML = '<p class="wait">這一卷還沒有存到裝置裡。<br>連上網路，再打開一次就可以讀。</p>'; return; }
+    rb.innerHTML = page(T, p); rb.dataset.at = at; rb.scrollTop = 0; here();
+  }
+  let f = null; for (const v of rb.querySelectorAll('[data-v]')) { const a = p.c * 1000 + +v.dataset.v, b = p.c * 1000 + +v.dataset.to, on = p.l.some(([x, y]) => x <= b && y >= a); v.classList.toggle('on', on); if (on && !f) f = v; }
+  if (top != null) rb.scrollTop = top; else if (f?.dataset.v === '1') rb.scrollTop = 0; else if (f) { const h = parseFloat(getComputedStyle(rb).lineHeight), q = f.previousElementSibling, n = q ? Math.min(2, Math.round((q.offsetHeight - 6) / h)) : 0; /* one or two whole lines of what stands before it */ rb.scrollTo({ top: Math.max(0, f.offsetTop - rb.offsetTop - 7 - n * h), behavior: same && !calm.matches ? 'smooth' : 'auto' }); } else if (same) rb.scrollTop = 0;
+}
+/** the place on the card is marked in the text as well */
+function here() {
+  const s = now, e = !s ? null : s.t === 'e' ? s.e : s.i == null ? null : s.t === 'r' ? routeOf(s.k).stops[s.i].p : s.t === 'm' ? s.p.rows[s.i].e : null, k = e ? [e.key, e.a?.key, e.c?.key] : []; for (const a of rb.querySelectorAll('.nm')) a.setAttribute('aria-current', k.includes(a.dataset.go));
+}
+/** the reference in the card that is open beside it */
+function refsOn() { const k = rdOn ? JSON.stringify([rd.b, rd.c, rd.l]) : ''; for (const b of body.querySelectorAll('[data-rd]')) { const r = k && toRef(b.dataset.rd); b.setAttribute('aria-current', !!r && JSON.stringify([r.b, r.c, r.l]) === k); } }
+/** after the text came or went: what lies outside the picture now; and one single place that was in sight must not end up under the text */
+function shifted(open) {
+  if (!wide.matches) return; const e = !now ? null : now.t === 'r' && now.i != null ? routeOf(now.k).stops[now.i] : sel; if (open && e?.lo != null && !map.isMoving()) { const x = map.project([e.lo, e.la]).x, lim = VW - side() - 60; if (x > lim && x < VW) map.panBy([x - lim + 40, 0], { duration: calm.matches ? 0 : 450 }); }
+  if (seen_ && !seen_.way) sideNote(seen_.l); hint(); if (calm.matches) arrange(); setTimeout(arrange, 320); // when it has come to rest, and the buttons of the map too
+}
+/** on a phone the text lies over the map: there it is a step of its own, so that the back key puts it away */
+function openText(p, back = null) {
+  if (!p) return; const was = rdOn, [t, sure] = passageOf(now); rdFor = sure ? t : ''; if (!was && !wide.matches && !back) { level++; try { history.pushState({ d: depth, l: level, rd: [p.b, p.c, p.l, p.t] }, ''); } catch { } }
+  rdOn = true; rd = p; read.inert = false; document.documentElement.classList.add('reading'); tabOn(); load(p, back?.rt ?? null); if (!was) { shifted(true); if (!wide.matches) read.focus({ preventScroll: true }); }
+}
+function closeText(step = true) {
+  if (!rdOn) return; rdOn = false; rdAt = keyOf(now); read.inert = true; document.documentElement.classList.remove('reading'); point(rowOn = null); refsOn(); tabOn(); shifted(false); if (step && history.state?.rd) { level--; mute = true; history.back(); }
+}
+/** on a computer, while the text is put away: a small handle at the edge */
+function tabOn() { rtab.hidden = !rdOn && !passageOf(now)[0] && !rd; }
+/** the card has changed */
+function follow() { const [t, sure] = passageOf(now); if (rdOn && wide.matches && sure && t && t !== rdFor) { rdFor = t; load(toRef(t)); } else refsOn(); here(); tabOn(); }
+function turn(n) { const q = turned(rd, n); if (!q) return; if (now?.t === 'v' && now.b === rd.b && now.c === rd.c) { rdFor = q.t; go({ t: 'v', b: q.b, c: q.c, v1: 0, v2: 0 }, false); } load(q); if (!wide.matches) try { history.replaceState({ ...history.state, rd: [q.b, q.c, q.l, q.t] }, ''); } catch { } }
+rtab.addEventListener('click', () => { const [t] = passageOf(now); openText(rd && (!t || keyOf(now) === rdAt) ? rd : toRef(t)); });
+$('#rshut').addEventListener('click', () => closeText()); $('#rmap').addEventListener('click', () => closeText());
+for (const b of read.querySelectorAll('[data-turn]')) b.addEventListener('click', () => turn(+b.dataset.turn));
+rb.addEventListener('click', e => {
+  const a = e.target.closest('.nm'), s = a && !String(getSelection()) && parse(a.dataset.go); if (!s) return; const k = s.e.key;
+  if (now?.t === 'e' && [now.e.key, now.e.c?.key, now.e.a?.key].includes(k)) { if (!wide.matches) closeText(); seek(s.e); return flash(calm.matches ? 0 : 900); } remember(k); go({ ...s, lit: 1 });
+});
+rb.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('nm')) { e.preventDefault(); e.target.click(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && rdOn && !about.open && document.activeElement !== q) closeText(); });
+{ // on a phone: push it away to the right
+  let g = null; read.addEventListener('touchstart', e => { const t = e.touches[0]; g = wide.matches || e.touches.length > 1 || String(getSelection()) ? null : { x: t.clientX, y: t.clientY, t: e.timeStamp, go: 0, d: 0 }; }, { passive: true });
+  read.addEventListener('touchmove', e => {
+    if (!g || g.go < 0) return; const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+    if (!g.go) { if (Math.hypot(dx, dy) < 7) return; g.go = dx > Math.abs(dy) * 1.4 ? 1 : -1; if (g.go < 0) return; read.classList.add('drag'); }
+    if (e.cancelable) e.preventDefault(); g.d = Math.max(0, dx); read.style.transform = `translateX(${g.d}px)`;
+  }, { passive: false });
+  for (const k of ['touchend', 'touchcancel']) read.addEventListener(k, e => { const h = g; g = null; if (h?.go !== 1) return; void read.offsetWidth; read.classList.remove('drag'); read.style.transform = ''; if (k === 'touchend' && (h.d > read.offsetWidth * .3 || (h.d > 30 && h.d / Math.max(16, e.timeStamp - h.t) > .45))) closeText(); });
+}
 
 /* ------------------------------------------------------------------ search box */
 let pick = -1, rowsNow = [];
@@ -1052,7 +1145,7 @@ document.addEventListener('pointerdown', e => { if (!sug.hidden && !e.target.clo
 /* ------------------------------------------------------------------ buttons */
 body.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if ('see' in d) return seeAll();
+  if ('see' in d) return seeAll(); if (d.rd) return openText(toRef(d.rd));
   if (d.ch) { const b = now?.b; if (b != null) go(+d.ch ? { t: 'v', b, c: +d.ch, v1: 0, v2: 0 } : { t: 'b', b }, false); }
   else if (d.vs) { const s = parse('v=' + d.vs); if (s) go(s, false); }
   else if (d.pl) go({ t: 'm', p: now.p, i: now.i === +d.pl ? null : +d.pl, was: now.was }, false);
@@ -1073,20 +1166,20 @@ function pointAt(b) {
 }
 /* only when the mouse really moves (or the card moves under it): a new card that appears under a resting mouse does not count */
 let mx = -9, my = -9, still = true, rowOn = null;
-const hoverOn = el => { const b = el?.closest?.('#body [data-go],#body [data-st],#body [data-pl]') || el?.closest?.('#body .pl')?.querySelector('[data-pl]') || null; if (b === rowOn && !!b === !!hov) return; rowOn = b; point(b ? pointAt(b) : null); };
+const hoverOn = el => { const b = el?.closest?.('#body [data-go],#body [data-st],#body [data-pl],#rb [data-go]') || el?.closest?.('#body .pl')?.querySelector('[data-pl]') || null; if (b === rowOn && !!b === !!hov) return; rowOn = b; point(b ? pointAt(b) : null); };
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || (still && Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 3)) return; still = false; mx = e.clientX; my = e.clientY; hoverOn(e.target); }, { passive: true });
 document.documentElement.addEventListener('pointerleave', () => point(rowOn = null));
-let rolling = 0; sheet.addEventListener('scroll', () => { if (!still && !rolling) rolling = requestAnimationFrame(() => { rolling = 0; hoverOn(document.elementFromPoint(mx, my)); }); }, { capture: true, passive: true });
+let rolling = 0; for (const x of [sheet, read]) x.addEventListener('scroll', () => { if (!still && !rolling) rolling = requestAnimationFrame(() => { rolling = 0; hoverOn(document.elementFromPoint(mx, my)); }); }, { capture: true, passive: true });
 foot.addEventListener('click', e => { const b = e.target.closest('button'), s = b && now?.t === 'r' && now.i != null && stepTo(+b.dataset.step); if (s) go(s, false); });
 $('#shut').addEventListener('click', leave); $('#back').addEventListener('click', () => history.back());
 for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => {
   const m = b.dataset.m; hideSug(); snap = 'half'; tall = 0; if (m === 'J' || m === 'P') return go(now?.t === 'r' && now.g === m && now.on.length ? { t: 'r', g: m, k: now.all ? m : now.k, i: null, all: now.all, on: now.on } : way(partsOf(m)[0]));
   if (m === 'M') return go({ t: 'M' }); if (m === 'N' || m === 'O') return go({ t: 'B', k: m });
-  baseMode = m; if (now && now.t !== 'e' && now.t !== 'at') leave(); setMode(m); arrange(); toast('顏色是現在的國家', 3600);
+  baseMode = m; if (now && now.t !== 'e' && now.t !== 'at') leave(); else if (!wide.matches) closeText(); setMode(m); arrange(); toast('顏色是現在的國家', 3600);
 });
 $('#zin').addEventListener('click', () => map.zoomIn({ duration: 250 })); $('#zout').addEventListener('click', () => map.zoomOut({ duration: 250 })); $('#home').addEventListener('click', goHome);
 const about = $('#about');
-$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">人</i></span><span>打人名：<b>耶洗別</b>、<b>亞伯拉罕</b>，或從上面的<b>人物</b>選一位。卡片上有家鄉、住過的地方、大事和過世的地方；點一行，地圖就指到那裡。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">卷</i></span><span>上面的<b>新約</b>、<b>舊約</b>：選一卷書，整卷提到的地方會閃三秒，地圖留在你原來看的地方；想靠近看，按<b>集中看</b>。再點一章，就只看那一章。</span></li><li class="ms"><span class="mk"><i class="v">滑</i></span><span>滑鼠移到卡片上的地名，地圖上那個地方就亮起來；移開就不亮。</span></li><li><span class="mk"><i class="v">路</i></span><span>路線圖有 ${WAYS.length} 個人：上面的<b>耶穌</b>、<b>保羅</b>，還有<b>人物</b>裡的亞伯拉罕、摩西、大衛、彼得等等，用法都一樣。點哪一段，就只看那一段；按<b>全選</b>，整條路一起看，再按一次就全部取消。按<b>人物卡</b>，可以換到他的介紹，再按<b>路線圖</b>就換回來。想靠近看，按<b>集中看</b>。點一站，或點那條線，就寫出那一段幾公里，其他段會變淡；再點一次就恢復。也可以打一件事，例如<b>過紅海</b>、<b>水變酒</b>、<b>獅子坑</b>。</span></li><li><span class="mk"><i class="v">拉</i></span><span>下面的說明擋到地圖：往下拉就變短，往上拉就變長。拉到最短也不會關掉，按 ✕ 才會關。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span>黑色的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed #9db0c4"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、每個人走的路線，還有耶路撒冷那時候的城牆，都只是大概。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。有 ${places.length} 個地點，只有少數地名沒有收進來。點章節會打開 bible.com 的和合本修訂版，要有網路。</p><h3>資料來源</h3><p class="src">地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。耶路撒冷的舊城牆和汲淪溪：© OpenStreetMap 貢獻者（ODbL）。地圖程式：MapLibre GL JS。</p>`;
+$('#abc').innerHTML = `<h3>怎麼找</h3><ul><li><span class="mk"><i class="v">名</i></span><span>打地名：<b>希臘</b>、<b>特羅亞</b>。聖經裡的名字、舊版的寫法、現在的城市都可以，音對了字打錯也找得到。</span></li><li><span class="mk"><i class="v">人</i></span><span>打人名：<b>耶洗別</b>、<b>亞伯拉罕</b>，或從上面的<b>人物</b>選一位。卡片上有家鄉、住過的地方、大事和過世的地方；點一行，地圖就指到那裡。</span></li><li><span class="mk"><i class="v">經</i></span><span>打章節：<b>徒 16</b>、<b>創 12:1–9</b>、<b>使徒行傳十六章</b>。那裡提到的地方會全部亮起來。</span></li><li><span class="mk"><i class="v">文</i></span><span>貼一段經文：裡面的地名會自動找出來。</span></li><li><span class="mk"><i class="v">卷</i></span><span>上面的<b>新約</b>、<b>舊約</b>：選一卷書，整卷提到的地方會閃三秒，地圖留在你原來看的地方；想靠近看，按<b>集中看</b>。再點一章，就只看那一章。</span></li><li><span class="mk"><i class="v">讀</i></span><span>讀經文：按<b>讀經文</b>，或點卡片上的章節，經文就從右邊滑出來，那幾節用淡黃色標出來。經文裡有顏色的地名，點一下，地圖就到那裡。<span class="wd">看完按<b>收起</b>，要再看，按右邊的<b>經文</b>。</span><span class="nr">往右滑，或按<b>地圖</b>，就回到地圖。</span></span></li><li class="ms"><span class="mk"><i class="v">滑</i></span><span>滑鼠移到卡片或經文裡的地名，地圖上那個地方就亮起來；移開就不亮。</span></li><li><span class="mk"><i class="v">路</i></span><span>路線圖有 ${WAYS.length} 個人：上面的<b>耶穌</b>、<b>保羅</b>，還有<b>人物</b>裡的亞伯拉罕、摩西、大衛、彼得等等，用法都一樣。點哪一段，就只看那一段；按<b>全選</b>，整條路一起看，再按一次就全部取消。按<b>人物卡</b>，可以換到他的介紹，再按<b>路線圖</b>就換回來。想靠近看，按<b>集中看</b>。點一站，或點那條線，就寫出那一段幾公里，其他段會變淡；再點一次就恢復。也可以打一件事，例如<b>過紅海</b>、<b>水變酒</b>、<b>獅子坑</b>。</span></li><li><span class="mk"><i class="v">拉</i></span><span>下面的說明擋到地圖：往下拉就變短，往上拉就變長。拉到最短也不會關掉，按 ✕ 才會關。</span></li><li><span class="mk"><i class="v">點</i></span><span>點地圖上任何一個地方：告訴你現在是哪一國，新約、舊約時候叫什麼。</span></li></ul><h3>地圖上的記號</h3><ul><li><span class="mk"><i class="n"></i></span><span>黑色的字：聖經裡的城。<span style="color:var(--brown)">咖啡色的字</span>：聖經裡的地區</span></li><li><span class="mk"><i class="s"></i></span><span><span class="sign">藍色的字</span>：現在的名字。「近」是古城在這個城附近</span></li><li><span class="mk"><i style="background:var(--red)"></i></span><span>紅色：你剛才找的地方</span></li><li><span class="mk"><i style="border-radius:0;background:none;height:0;width:22px;border-top:2px dashed #9db0c4"></i></span><span>虛線：現在的國界</span></li></ul><h3>放到手機主畫面</h3><p>iPhone：用 Safari 打開，按下面的分享按鈕，選「加入主畫面」。<br>Android：用 Chrome 打開，按右上角選單，選「加到主畫面」或「安裝應用程式」。</p><p>加好以後，先在有網路的時候從主畫面打開一次。</p><p id="offst">第一次打開以後，地圖和整本經文會存在手機裡，沒有網路也能看。</p><h3>要留意的地方</h3><p>省界、支派的地、每個人走的路線，還有耶路撒冷那時候的城牆，都只是大概。有些古城的位置，學者看法不同，或是根本不知道，卡片上會寫出來。常見的地名用和合本修訂版的寫法；很小的地名用新標點和合本的寫法。經文用的是 1919 年的和合本，有些地名寫得不一樣，例如大馬色就是大馬士革，點了一樣找得到。有 ${places.length} 個地點，只有少數地名沒有收進來。</p><h3>資料來源</h3><p class="src">經文：和合本（1919），文字取自 Open Bibles（公有領域），和其他電子版逐節對照過，用字改成現在的寫法。地點和經文章節：OpenBible.info（CC BY 4.0），經過整理和對照。國界、河流、湖泊：Natural Earth。海岸線：GSHHG（LGPL）。山的陰影：shadedrelief.com，Tom Patterson。羅馬的省界：Digital Atlas of the Roman Empire（CC BY）。耶路撒冷的舊城牆和汲淪溪：© OpenStreetMap 貢獻者（ODbL）。地圖程式：MapLibre GL JS。</p>`;
 $('#help').addEventListener('click', () => { hideSug(); about.showModal(); }); $('#abx').addEventListener('click', () => about.close()); about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
 /* ------------------------------------------------------------------ start */
@@ -1112,5 +1205,10 @@ map.on('load', async () => {
   await ready; map.getCanvasContainer().after(over); size(); lens(); measure(); arrange(); const s = location.search.includes('q=') ? ask(new URLSearchParams(location.search).get('q')) : parse(location.hash); if (s) show({ ...s, move: 1 }); clearTimeout(slow); $('#load').classList.add('off'); setTimeout(() => $('#load')?.remove(), 300); mountains(); window.__ready = true;
 });
 addEventListener('resize', measure); window.visualViewport?.addEventListener('resize', measure); new ResizeObserver(measure).observe($('#top')); new ResizeObserver(() => measure()).observe(sheet); document.fonts.ready.then(() => { sprites.clear(); arrange(); });
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').then(r => { const ok = () => { const p = $('#offst'); if (p) p.textContent = '這張地圖已經存好了，沒有網路也能看。'; }; if (r.active) ok(); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'activated') ok(); }); }); }).catch(() => { });
-window.__app = { marks, todayOf, nowIn, signOf, nameOf, one: () => { const w = stretch(); return w ? `${w.from.n}→${cur.r.stops[cur.i].n}` : ''; }, people, pill: () => pill, spot: () => !!sel?.of, at: k => { const e = E.get(k), q = map.project([e.lo, e.la]); return [q.x, q.y]; }, noName: p => p.rows.map(r => r.at || r.e).filter(e => e?.lo != null && !e.sea).map(e => itemOf.get(e.a || e)).filter((i, n, l) => l.indexOf(i) === n && !(i.on && i.on.a)).map(i => i.e.n).join('、'), arrange, draw, glow: () => JSON.stringify({ flashing, flashAt, hov: hov?.n }), books, inBook, tag: () => tag && { ...tag, px: tag.x * K.kx + K.x, py: tag.y * K.ky + K.y }, lookup, readRef, scan, ask, items, go, parse, places, areas, lands, routes, E, named, state: () => ({ mode, now: keyOf(now), sel: sel?.n, focus: focus ? [...focus].map(e => e.n) : null, on: [...onRoutes] }), shown: () => items.filter(i => i.on?.a).map(i => i.e.n) };
+/* kept on the phone: first the map, then, when everything else is done, all 66 books */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const sw = navigator.serviceWorker, say = t => { const p = $('#offst'); if (p) p.textContent = t; };
+  sw.register('sw.js').then(() => sw.ready).then(r => { say('這張地圖已經存好了，沒有網路也能看。經文也正在存。'); if (!navigator.connection?.saveData) setTimeout(() => (sw.controller || r.active)?.postMessage('keep the text'), 5000); }).catch(() => { });
+  sw.addEventListener('message', e => { if (e.data === 'kept') say('地圖和整本經文都存好了，沒有網路也能看。'); });
+}
+window.__app = { marks, rd: () => rd && { b: books[rd.b].ab, c: rd.c, l: rd.l, on: rdOn }, toRef, passageOf, todayOf, nowIn, signOf, nameOf, one: () => { const w = stretch(); return w ? `${w.from.n}→${cur.r.stops[cur.i].n}` : ''; }, people, pill: () => pill, spot: () => !!sel?.of, at: k => { const e = E.get(k), q = map.project([e.lo, e.la]); return [q.x, q.y]; }, noName: p => p.rows.map(r => r.at || r.e).filter(e => e?.lo != null && !e.sea).map(e => itemOf.get(e.a || e)).filter((i, n, l) => l.indexOf(i) === n && !(i.on && i.on.a)).map(i => i.e.n).join('、'), arrange, draw, glow: () => JSON.stringify({ flashing, flashAt, hov: hov?.n }), books, inBook, tag: () => tag && { ...tag, px: tag.x * K.kx + K.x, py: tag.y * K.ky + K.y }, lookup, readRef, scan, ask, items, go, parse, places, areas, lands, routes, E, named, state: () => ({ mode, now: keyOf(now), sel: sel?.n, focus: focus ? [...focus].map(e => e.n) : null, on: [...onRoutes] }), shown: () => items.filter(i => i.on?.a).map(i => i.e.n) };
