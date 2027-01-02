@@ -17,7 +17,7 @@
 <link rel="icon" href="icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="fonts/serif-b.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=2f121a70">
+<link rel="stylesheet" href="app.css?v=4b37a6e5">
 </head>
 <body>
 <div id="map" role="application" aria-label="聖經地圖，可以拖動和放大"></div>
@@ -52,15 +52,15 @@
 </section>
 
 <aside id="read" aria-label="經文" tabindex="-1" inert>
+  <div class="rg"><span></span></div>
   <div class="rh">
-    <button type="button" id="rmap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>地圖</button>
     <div class="rn"><h2 id="rt"></h2><small>和合本</small></div>
     <button type="button" id="rshut">收起<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
   </div>
   <div id="rb"></div>
   <div class="rf"><button type="button" class="chip" data-turn="-1"></button><button type="button" class="chip" data-turn="1"></button></div>
 </aside>
-<button type="button" id="rtab" aria-label="打開經文" hidden>經文</button>
+<button type="button" id="rtab" aria-label="打開經文" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.6C9.8 5 6.9 4.6 3.5 5v13.3c3.4-.4 6.3 0 8.5 1.6 2.2-1.6 5.1-2 8.5-1.6V5c-3.4-.4-6.3 0-8.5 1.6zM12 6.6v13.3"/></svg><span class="w">經文</span><span class="n"></span></button>
 
 <div id="ctl">
   <button type="button" id="zin" aria-label="放大"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -76,6 +76,6 @@
   <div class="dc" id="abc"></div>
 </dialog>
 <noscript><p style="padding:2em">這個地圖需要打開瀏覽器的 JavaScript 才能看。</p></noscript>
-<script type="module" src="app.js?v=2f121a70"></script>
+<script type="module" src="app.js?v=4b37a6e5"></script>
 </body>
 </html>
