@@ -18,6 +18,7 @@ let busy = null; const keep = async () => {
 self.addEventListener('message', e => { if (e.data === 'keep the text') e.waitUntil(busy ||= keep().catch(() => { }).finally(() => busy = null)); });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || !u.href.startsWith(self.registration.scope)) return;
+  if (u.pathname.startsWith(new URL('place/', self.registration.scope).pathname)) return; // the pages about places are ordinary pages; only the map is kept
   if (r.mode === 'navigate') {
     // the page itself: the newest one when there is a network, the kept one when there is not
     e.respondWith((async () => {
