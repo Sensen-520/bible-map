@@ -307,6 +307,10 @@ details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .dc li{padding:4px 0;display:flex;gap:12px;align-items:flex-start}
 .dc li>.mk{flex:none;width:24px;display:grid;place-items:center;height:26px}
 .dc .src{font-size:13px;color:var(--sub);line-height:1.7}
+.df{flex:none;display:flex;align-items:center;gap:14px;padding:10px 16px 10px 22px;border-top:1px solid var(--line)}
+.df p{flex:1;font-size:14px;line-height:1.5;color:var(--sub)}
+.df .chip{flex:none;min-height:44px;padding:4px 22px;background:var(--teal);color:#fff;font-weight:600;text-decoration:none}
+.df .chip:hover,.df .chip:active{background:#164652!important}
 
 @media (min-width:860px){
   #top{left:16px;right:auto;width:376px;top:16px}
