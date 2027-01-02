@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = 'e23859e0';
+const V = 'a7829c59';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /* the colours of the map, by day and by night; C = the ones in use. Everything else on the page has its two sets in app.css. c = which of its two colours a land shows */
@@ -1335,17 +1335,17 @@ const tell = (() => {
     e: ['點地圖上別的地名，也有介紹', null, both], r: ['點地圖上的號碼，看那裡發生什麼事', null, both], s: ['按「下一站」，跟著他往下走', () => foot.querySelector('[data-step="1"]'), both],
     v: ['按「讀經文」，整章就出來', () => body.querySelector('[data-rd]'), () => !rdOn], t: ['經文裡的地名可以點，地圖會指給你看', () => { const r = rb.getBoundingClientRect(); return [...rb.querySelectorAll('.nm[data-go^="p="]')].find(a => { const q = a.getBoundingClientRect(); return q.top > r.top && q.bottom < r.bottom - 60; }); }, () => rdOn, 1]
   };
-  let told = [], a, b; try { told = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { } const off = () => { clearTimeout(a); clearTimeout(b); t.hidden = true; };
-  addEventListener('pointerdown', off, true); addEventListener('resize', off); addEventListener('keydown', off, true); rb.addEventListener('scroll', () => { if (!t.hidden) off(); }, { passive: true });
+  let told = [], a, b, y0 = 0; try { told = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { } const off = () => { clearTimeout(a); clearTimeout(b); t.hidden = true; };
+  addEventListener('pointerdown', off, true); addEventListener('resize', off); addEventListener('keydown', off, true); rb.addEventListener('scroll', () => { if (!t.hidden && Math.abs(rb.scrollTop - y0) > 12) off(); }, { passive: true });
   return s => {
     off(); const k = s === 't' ? s : kind(s); if (!T[k] || told.includes(k)) return;
-    a = setTimeout(() => {
-      const [w, f, ok, under] = T[k], e = f && f(), c = sheet.getBoundingClientRect(); if ((k !== 't' && kind(now) !== k) || !ok() || $('dialog[open]') || !sug.hidden || (f && !e)) return; const r = e && e.getBoundingClientRect(); if (r && (r.bottom > innerHeight - 4 || !r.width)) return;
+    let n = 0; const say = () => {
+      const [w, f, ok, under] = T[k], e = f && f(), c = sheet.getBoundingClientRect(); if ((k !== 't' && kind(now) !== k) || !ok() || $('dialog[open]') || !sug.hidden) return; if (f && !e) { if (++n < 12) a = setTimeout(say, 500); return; } /* the text is still on its way */ const r = e && e.getBoundingClientRect(); if (r && (r.bottom > innerHeight - 4 || !r.width)) return;
       t.textContent = w; t.className = !e ? 'flat' : under ? 'under' : ''; t.hidden = false; const W = t.offsetWidth, H = t.offsetHeight;
       const x = r ? r.left + r.width / 2 : wide.matches ? (c.right + (rdOn && !win() ? read.getBoundingClientRect().left : innerWidth)) / 2 : innerWidth / 2, L = Math.max(16, Math.min(innerWidth - W - 16, x - W / 2));
       t.style.left = L + 'px'; t.style.top = (r ? under ? r.bottom + 11 : r.top - H - 12 : (wide.matches ? innerHeight - 28 : c.top) - H - 12) + 'px'; t.style.setProperty('--ax', Math.max(16, Math.min(W - 16, x - L)) + 'px');
-      told.push(k); try { localStorage.setItem(KEY, JSON.stringify(told)); } catch { } b = setTimeout(off, 7000);
-    }, 1900);
+      told.push(k); try { localStorage.setItem(KEY, JSON.stringify(told)); } catch { } b = setTimeout(off, 7000); y0 = rb.scrollTop;
+    }; a = setTimeout(say, 1900);
   };
 })();
 const about = $('#about');
