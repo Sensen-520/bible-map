@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = 'bf78c1b4';
+const V = 'e23859e0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /* the colours of the map, by day and by night; C = the ones in use. Everything else on the page has its two sets in app.css. c = which of its two colours a land shows */
@@ -1306,17 +1306,19 @@ function repaint() {
 /* the first visit: one sentence about what this map is for, shown with real places on the map itself, and three ways to begin. Nobody has to watch anything: one press and he is there */
 const hello = (() => {
   const d = $('#hello'), flip = d.querySelector('.flip'), pin = d.querySelector('.pin'), hp = d.querySelector('.hp'), KEY = 'bible-map-hello', L = [['p=ephesus', '土耳其的塞爾丘克'], ['p=corinth', '希臘的科林斯'], ['p=nineveh', '伊拉克的摩蘇爾'], ['p=joppa', '以色列的雅法']];
-  let t1, t2, n = 0, seen = false; try { seen = !!localStorage.getItem(KEY); } catch { seen = true; }
+  let t, n = 0, run = 0, at = null, seen = false; try { seen = !!localStorage.getItem(KEY); } catch { seen = true; }
+  /* the red dot stays on its place, also while the map still settles or the phone is turned */
+  const stick = () => { if (!at) return; const p = map.project([at.lo, at.la]); pin.style.left = p.x + 'px'; pin.style.top = p.y + 'px'; };
   const turn = () => {
-    const [k, w] = L[n % L.length], e = E.get(k), r = hp.getBoundingClientRect(), x = wide.matches ? (r.right + innerWidth) / 2 : innerWidth / 2, y = wide.matches ? innerHeight / 2 : Math.max(topEnd() + 40, (topEnd() + r.top) / 2);
-    pin.classList.remove('on'); flip.classList.toggle('off', n > 0); atHome = false; again = null;
-    const o = { center: [e.lo, e.la], zoom: wide.matches ? 6.4 : 6, offset: [x - innerWidth / 2, y - innerHeight / 2] }; calm.matches ? map.jumpTo({ center: o.center, zoom: o.zoom }) : map.flyTo({ ...o, duration: n ? 2000 : 1500 });
-    t1 = setTimeout(() => { const q = map.project([e.lo, e.la]); pin.style.left = q.x + 'px'; pin.style.top = q.y + 'px'; pin.classList.add('on'); flip.querySelector('b').textContent = e.n; flip.querySelector('span').textContent = w; flip.classList.remove('off'); }, calm.matches ? 50 : n ? 2050 : 1550);
-    if (++n < 5 && !calm.matches) /* each of them once, and then it is quiet */ t2 = setTimeout(turn, 5200);
+    const me = ++run, [k, w] = L[n % L.length], e = E.get(k), r = hp.getBoundingClientRect(), x = wide.matches ? (r.right + innerWidth) / 2 : innerWidth / 2, y = wide.matches ? innerHeight / 2 : Math.max(topEnd() + 40, (topEnd() + r.top) / 2);
+    pin.classList.remove('on'); flip.classList.toggle('off', n > 0); atHome = false; again = null; const o = { center: [e.lo, e.la], zoom: wide.matches ? 6.4 : 6, offset: [x - innerWidth / 2, y - innerHeight / 2] };
+    /* the words change when the map has really arrived, however slow the phone is */
+    const land = () => { if (me !== run || !d.open) return; at = e; stick(); pin.classList.add('on'); flip.querySelector('b').textContent = e.n; flip.querySelector('span').textContent = w; flip.classList.remove('off'); if (++n < 5 && !calm.matches) /* each of them once, and then it is quiet */ t = setTimeout(turn, 3200); };
+    if (calm.matches) { map.jumpTo({ center: o.center, zoom: o.zoom }); map.panBy([-o.offset[0], -o.offset[1]], { duration: 0 }); land(); } else { map.flyTo({ ...o, duration: n ? 2000 : 1500 }); map.once('moveend', land); }
   };
-  const open = () => { if (d.open) return; n = 0; d.showModal(); hp.focus({ preventScroll: true }); turn(); };
-  const done = f => { clearTimeout(t1); clearTimeout(t2); pin.classList.remove('on'); map.stop(); d.close(); if (f) f(); else goHome(); };
-  d.addEventListener('close', () => { clearTimeout(t1); clearTimeout(t2); seen = true; try { localStorage.setItem(KEY, 1); } catch { } }); d.addEventListener('cancel', e => { e.preventDefault(); done(); });
+  const open = () => { if (d.open) return; n = 0; at = null; d.showModal(); hp.focus({ preventScroll: true }); map.on('move', stick); turn(); };
+  const end = () => { run++; clearTimeout(t); map.off('move', stick); pin.classList.remove('on'); }, done = f => { end(); map.stop(); d.close(); if (f) f(); else goHome(); };
+  d.addEventListener('close', () => { end(); seen = true; try { localStorage.setItem(KEY, 1); } catch { } }); d.addEventListener('cancel', e => { e.preventDefault(); done(); });
   d.addEventListener('click', e => {
     const b = e.target.closest('button'), k = b?.dataset.h; if (!b) { // beside it: that is the map, with its own buttons, and they do what they always do
       if (e.target.closest('.hp')) return; done(); const x = document.elementFromPoint(e.clientX, e.clientY)?.closest('#top button,#q,#ctl button,#sup button'); return x && (x === q ? q.focus() : x.click());
