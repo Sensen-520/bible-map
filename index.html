@@ -17,7 +17,7 @@
 <link rel="icon" href="icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="fonts/serif-b.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=c4e51ecf">
+<link rel="stylesheet" href="app.css?v=bce6c88d">
 </head>
 <body>
 <div id="map" role="application" aria-label="聖經地圖，可以拖動和放大"></div>
@@ -69,7 +69,11 @@
   <button type="button" id="home" aria-label="看整張地圖"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
 
-<a id="sup" href="https://sen-zxk-shop.fourthwall.com/donation/?currency=USD&amp;amount=2" target="_blank" rel="noopener">支持這張地圖</a>
+<div id="sup">
+  <a href="https://sen-zxk-shop.fourthwall.com/donation/?currency=USD&amp;amount=2" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 8 2C20 15 12 20 12 20z"/></svg>支持</a>
+  <button type="button" id="supmin" aria-label="收到旁邊"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+  <button type="button" id="supmax" aria-label="打開「支持」"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 8 2C20 15 12 20 12 20z"/></svg></button>
+</div>
 <div id="toast" role="status" hidden></div>
 <div id="load"><p>地圖準備中</p></div>
 
@@ -78,6 +82,6 @@
   <div class="dc" id="abc"></div>
 </dialog>
 <noscript><p style="padding:2em">這個地圖需要打開瀏覽器的 JavaScript 才能看。</p></noscript>
-<script type="module" src="app.js?v=c4e51ecf"></script>
+<script type="module" src="app.js?v=bce6c88d"></script>
 </body>
 </html>
