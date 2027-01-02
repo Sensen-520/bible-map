@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = '194ee06f';
+const V = 'c146dab9';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -971,34 +971,34 @@ function seek(e) {
 function show(s, back) {
   const was = now; now = s; hideSug(); focus = null; sel = null; cur = null; whole_ = false; seen_ = null; home_ = null; point(null); still = true; if (flashing) dark(); toast('');
   if (!s || s.t !== 'r') { if (onWay()) { setMode(baseMode); onRoutes.clear(); drawWays(); } }
-  if (!s) { snap = 'half'; tall = 0; sheet.hidden = true; mark2(null); dark(); if (map.getLayer('veil')) map.setPaintProperty('veil', 'background-opacity', 0); document.title = '聖經地圖'; measure(); if (atHome && !wide.matches) goHome(); else tidy(); lightTab(); arrange(); follow(); return; }
-  if (s.t === 'M') { setMode(baseMode); open(cardPeople(), s); mark2(null); document.title = '人物，聖經地圖'; if (atHome && !wide.matches) goHome(); }
+  if (!s) { snap = 'half'; tall = 0; sheet.hidden = true; mark2(null); dark(); if (map.getLayer('veil')) map.setPaintProperty('veil', 'background-opacity', 0); document.title = '聖經古今地圖｜查聖經地名現在在哪裡'; measure(); if (atHome && !wide.matches) goHome(); else tidy(); lightTab(); arrange(); follow(); return; }
+  if (s.t === 'M') { setMode(baseMode); open(cardPeople(), s); mark2(null); document.title = '人物，聖經古今地圖'; if (atHome && !wide.matches) goHome(); }
   else if (s.t === 'e') {
-    const e = s.e.c?.t === 'c' ? s.e.c : s.e; sel = e.t === 'c' && e.a ? e.a : e; open({ p: cardPlace, a: cardArea, c: cardLand, t: cardTown, w: cardWater }[e.t](e), s); mark2(e); document.title = e.n + '，聖經地圖';
+    const e = s.e.c?.t === 'c' ? s.e.c : s.e; sel = e.t === 'c' && e.a ? e.a : e; open({ p: cardPlace, a: cardArea, c: cardLand, t: cardTown, w: cardWater }[e.t](e), s); mark2(e); document.title = e.n + '，聖經古今地圖';
     if (e.t === 'p' && !e.sea && baseMode !== 'all' && !(e.te & (baseMode === 'N' ? 1 : 2))) setMode(baseMode = 'all');
     seek(e);
-  } else if (s.t === 'B') { setMode(baseMode = s.k); open(cardList(s.k), s); mark2(null); document.title = HALF[s.k] + '，聖經地圖'; if (atHome && !wide.matches) goHome(); }
+  } else if (s.t === 'B') { setMode(baseMode = s.k); open(cardList(s.k), s); mark2(null); document.title = HALF[s.k] + '，聖經古今地圖'; if (atHome && !wide.matches) goHome(); }
   else if (s.t === 'b') {
     setMode(baseMode = half(s.b)); const l = inBook(s.b); whole_ = true; focus = new Set(l.flatMap(x => x.e.a ? [x.e, x.e.a] : [x.e])); const jr = l.findIndex(x => x.e === JER); l.forEach((x, i) => { const it = itemOf.get(x.e.a || x.e); if (it) { it.ord = x.e.city && jr > i ? jr + .5 : i; it.many = x.n; } });
-    open(cardBook(s.b), s); mark2(null); document.title = books[s.b].full + '，聖經地圖'; const c = heart(l); showAll(s, l.map(x => x.e), () => look(c, 8.2, c.length > 1 ? .15 : .35, 44), back);
+    open(cardBook(s.b), s); mark2(null); document.title = books[s.b].full + '，聖經古今地圖'; const c = heart(l); showAll(s, l.map(x => x.e), () => look(c, 8.2, c.length > 1 ? .15 : .35, 44), back);
   } else if (s.t === 'm') {
     const p = s.p, r = s.i != null ? p.rows[s.i] : null, same = was?.t === 'm' && was.p === p && !back && !sheet.hidden, h = p.rows.find(r => r.k === '家'), all = [...new Set(p.rows.map(r => r.at || r.e).filter(Boolean))], go_ = () => look(all, 8.2, .15, 44);
     if (baseMode !== 'all' && all.some(e => e.t === 'p' && !e.sea && !(e.te & (baseMode === 'N' ? 1 : 2)))) setMode(baseMode = 'all');
     // names are written in this order: where somebody came from, then as in the story; inside Jerusalem after Jerusalem itself
     focus = new Set(all.flatMap(e => e.a ? [e, e.a] : [e])); home_ = h?.e ? h.e.a || h.e : null; all.forEach((e, i) => { const it = itemOf.get(e.a || e); if (it) it.ord = e === h?.e ? -1 : e !== JER && e.lo != null && e.t === 'p' && all.includes(JER) && dist(e.lo, e.la, JER.lo, JER.la) < 4 ? i + 20 : i; });
-    if (!same) open(cardPerson(s), s); else for (const li of body.querySelectorAll('.pl')) li.removeAttribute('aria-current'); document.title = p.n + '，聖經地圖';
+    if (!same) open(cardPerson(s), s); else for (const li of body.querySelectorAll('.pl')) li.removeAttribute('aria-current'); document.title = p.n + '，聖經古今地圖';
     const li = r && body.querySelectorAll('.pl')[s.i]; if (li) { li.setAttribute('aria-current', 'true'); li.scrollIntoView({ block: 'nearest' }); }
     if (r) { // in the picture already: only point at it
       const e = r.at || r.e, far = outside([e]).length; sel = e.a || e; mark2(r.e); seen_ = { l: all, go: go_ }; if (!far) again = null; else if (!s.move && uncover(e)) ; else if (r.at) fly(e.lo, e.la, nearer(e, 8)); else seek(e); flash(!far || calm.matches ? 0 : 900); sideNote(all);
     } else { mark2(all.filter(e => e.t === 'a' || (e.t === 'p' && e.k === 'r')).slice(0, 14)); if (!same) showAll(s, all, go_, back); else { seen_ = { l: all, go: go_ }; again = null; sideNote(all); } }
   } else if (s.t === 'v' || s.t === 's') {
     if (s.t === 'v' && baseMode !== 'all' && baseMode !== half(s.b)) setMode(baseMode = half(s.b));
-    const l = s.t === 's' ? s.list : [...new Set(chap(s.b, s.c).filter(([v]) => !s.v1 || (v >= s.v1 && v <= s.v2)).map(x => x[1]))]; focus = new Set(l.flatMap(e => e.a ? [e, e.a] : [e])); l.forEach((e, i) => { const it = itemOf.get(e.a || e); if (it) it.ord = i; }); open(s.t === 's' ? cardScan(s) : cardVerses(s), s); mark2(l.filter(e => e.t === 'a' || (e.t === 'p' && e.k === 'r')).slice(0, 14)); document.title = (s.t === 's' ? '這段話裡的地名' : `${books[s.b].full} ${s.c}`) + '，聖經地圖'; if (l.length) showAll(s, l, () => look(core(l), 8.2), back); else focus = null;
+    const l = s.t === 's' ? s.list : [...new Set(chap(s.b, s.c).filter(([v]) => !s.v1 || (v >= s.v1 && v <= s.v2)).map(x => x[1]))]; focus = new Set(l.flatMap(e => e.a ? [e, e.a] : [e])); l.forEach((e, i) => { const it = itemOf.get(e.a || e); if (it) it.ord = i; }); open(s.t === 's' ? cardScan(s) : cardVerses(s), s); mark2(l.filter(e => e.t === 'a' || (e.t === 'p' && e.k === 'r')).slice(0, 14)); document.title = (s.t === 's' ? '這段話裡的地名' : `${books[s.b].full} ${s.c}`) + '，聖經古今地圖'; if (l.length) showAll(s, l, () => look(core(l), 8.2), back); else focus = null;
   }
   else if (s.t === 'at') { sel = s; const h = cardAt(s); if (!h) { now = was; return show(null); } open(h, s); mark2(null); }
   else if (s.t === 'r') {
     const r = routeOf(s.k); if (!onWay()) baseMode = mode; onRoutes = new Set(s.on); setMode('W', s.g); solo = true; if (r && s.i != null) cur = { r, i: s.i };
-    open(cardWay(s), s); mark2(null); drawWays(); document.title = TRIP[s.g].n + '，聖經地圖';
+    open(cardWay(s), s); mark2(null); drawWays(); document.title = TRIP[s.g].n + '，聖經古今地圖';
     if (s.i == null) { const on = routes.filter(r => onRoutes.has(r.k)); if (on.length) showWay(s, on, () => seeWay()); else again = null; }
     else if (s.here || (!s.move && (plain(r, s.i) || madeWay(r, s.i)))) again = null; // tapped on the map itself, or in sight already
     else seeWay(r, s.i);
