@@ -1,6 +1,6 @@
 import * as ML from './vendor/maplibre-gl.mjs';
 
-const V = 'd9112786';
+const V = '7f925dd7';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const INK = '#26221d', TODAY = '#2f649f', PAPER = '#fffdf8', SEA = '#c4dce0', LAND = '#f5f0e5', RED = '#b5402a', BROWN = '#7f563c', WATER = '#3b7c89', HALO = PAPER;
@@ -971,7 +971,7 @@ let tall = 0; // a height chosen by hand, in px; 0 = one of the three steps: low
 const outer = e => e ? e.offsetHeight : 0, step = k => k === 'full' ? innerHeight - topEnd() - 8 : k === 'half' ? Math.max(200, Math.round(innerHeight * .44)) : lowest();
 /** just enough for the buttons or the title, and for going on to the next stop */
 function lowest() { const f = body.firstElementChild, n = f?.nextElementSibling; return 18 + (f?.matches('.rts') ? 46 : n?.matches('.rts') ? outer(f) + 46 : f?.matches('.bkh') ? outer(f) : outer(f) + (n?.matches('.now') ? outer(n) + 6 : 4)) + (foot.hidden ? 4 : outer(foot)) + (parseFloat(getComputedStyle(sheet).paddingBottom) || 0); }
-function snapTo(k, px = 0) { snap = k; tall = px; const low = k === 'low' && !wide.matches; sheet.classList.toggle('low', low); if (low) { body.scrollTop = 0; body.querySelector('.rts [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); } sheet.style.setProperty('--sh', Math.round(px || step(k)) + 'px'); }
+function snapTo(k, px = 0) { snap = k; tall = px; const low = k === 'low' && !wide.matches; sheet.classList.toggle('low', low); if (low) { body.scrollTop = 0; const r = body.querySelector('.rts'), b = r?.querySelector('[aria-pressed=true]'); if (b) r.scrollLeft = b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2; /* only sideways: the row stays under the name */ } sheet.style.setProperty('--sh', Math.round(px || step(k)) + 'px'); }
 {
   let on = null; // while a finger holds the card: where it began, how high the card was, the last few moves
   const hold = (y, t) => { on = { y, h: sheet.offsetHeight, far: 0, last: [[y, t]] }; sheet.classList.add('drag'); sheet.classList.remove('low'); };
